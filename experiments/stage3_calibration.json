@@ -1,0 +1,214 @@
+{
+  "features": [
+    "raw_cosine",
+    "contrast_diff",
+    "empty_scene_diff",
+    "blur_drop",
+    "empty_drop",
+    "margin",
+    "peak_above_median",
+    "duration_frac",
+    "joint_z",
+    "split_contrast_diff"
+  ],
+  "weights": {
+    "raw_cosine": 0.2404,
+    "contrast_diff": 1.1334,
+    "empty_scene_diff": 0.3749,
+    "blur_drop": 0.5249,
+    "empty_drop": 0.1812,
+    "margin": -0.4358,
+    "peak_above_median": -0.1717,
+    "duration_frac": -0.7329,
+    "joint_z": 0.1836,
+    "split_contrast_diff": 0.0047
+  },
+  "center": {
+    "raw_cosine": 0.3423,
+    "contrast_diff": 0.0086,
+    "empty_scene_diff": 0.0297,
+    "blur_drop": 0.0714,
+    "empty_drop": -0.0006,
+    "margin": 0.1712,
+    "peak_above_median": 2.1741,
+    "duration_frac": 0.1632,
+    "joint_z": 1.3226,
+    "split_contrast_diff": 0.0098
+  },
+  "scale": {
+    "raw_cosine": 0.0258,
+    "contrast_diff": 0.0152,
+    "empty_scene_diff": 0.0333,
+    "blur_drop": 0.0271,
+    "empty_drop": 0.0322,
+    "margin": 0.1923,
+    "peak_above_median": 0.5809,
+    "duration_frac": 0.0719,
+    "joint_z": 0.522,
+    "split_contrast_diff": 0.0179
+  },
+  "threshold": -1.233,
+  "veto_threshold": -0.019,
+  "threshold_rule": "just below lowest genuine calibration score",
+  "calibration_present_scores": [
+    1.121,
+    5.119,
+    1.866,
+    1.206,
+    -0.995,
+    1.428,
+    0.593,
+    -0.021,
+    2.064,
+    1.672,
+    1.8,
+    -1.223,
+    -0.463
+  ],
+  "synthetic_absent_scores": [
+    -1.24,
+    -2.022,
+    -1.064,
+    0.005,
+    -0.586,
+    -2.584,
+    -1.231,
+    -1.556,
+    -0.837,
+    -1.271,
+    -0.671,
+    0.629,
+    -1.74
+  ],
+  "loo_genuine_scores": [
+    0.414,
+    5.374,
+    2.049,
+    1.53,
+    -3.704,
+    1.19,
+    0.052,
+    -0.487,
+    2.056,
+    1.505,
+    2.184,
+    -2.098,
+    -2.534
+  ],
+  "genuine_weakest_facts": [
+    0.035771727561950684,
+    0.061889976263046265,
+    0.04959815740585327,
+    0.01033848524093628,
+    -0.004807025194168091,
+    0.022250354290008545,
+    0.01915302872657776,
+    -0.014454245567321777,
+    0.036483198404312134,
+    0.016027212142944336,
+    0.009292036294937134,
+    0.01917177438735962,
+    0.016067445278167725
+  ],
+  "synthetic_weakest_facts": [
+    0.013046026229858398,
+    0.012228429317474365,
+    0.04796817898750305,
+    0.02542567253112793,
+    0.02112218737602234,
+    -0.003137916326522827,
+    0.016211718320846558,
+    -0.027439385652542114,
+    0.011977165937423706,
+    0.016433626413345337,
+    0.004290744662284851,
+    0.017086654901504517,
+    0.011910289525985718
+  ],
+  "tradeoff_curve": [
+    {
+      "threshold": -0.1,
+      "genuine_kept": "10/13",
+      "synthetic_rejected": "11/13",
+      "balanced_avg": 0.808
+    },
+    {
+      "threshold": -0.5,
+      "genuine_kept": "11/13",
+      "synthetic_rejected": "11/13",
+      "balanced_avg": 0.846
+    },
+    {
+      "threshold": -0.75,
+      "genuine_kept": "11/13",
+      "synthetic_rejected": "9/13",
+      "balanced_avg": 0.769
+    },
+    {
+      "threshold": -1.233,
+      "genuine_kept": "13/13",
+      "synthetic_rejected": "6/13",
+      "balanced_avg": 0.731
+    },
+    {
+      "threshold": -3.704,
+      "genuine_kept": "13/13",
+      "synthetic_rejected": "1/13",
+      "balanced_avg": 0.538
+    }
+  ],
+  "synthetic_queries": [
+    {
+      "id": "Q01-swap",
+      "text": "Find the outdoor waiting area with several rows of benches."
+    },
+    {
+      "id": "Q02-swap",
+      "text": "Show a large black truck passing through the foreground of a parking lot."
+    },
+    {
+      "id": "Q03-swap",
+      "text": "Find someone riding a motorcycle between parked cars."
+    },
+    {
+      "id": "Q04-swap",
+      "text": "Find a person seated on a green or blue table near a window."
+    },
+    {
+      "id": "Q05-swap",
+      "text": "Show a cyclist walking left across the foreground after the truck and motorcycle are gone."
+    },
+    {
+      "id": "Q06-swap",
+      "text": "Find a camouflage-pattern backpack resting on a white table."
+    },
+    {
+      "id": "Q07-swap",
+      "text": "Show a small blue fire hydrant on grass at the edge of a parking lot."
+    },
+    {
+      "id": "Q08-swap",
+      "text": "Find the gold drink dispensers on a table near the gym bleachers."
+    },
+    {
+      "id": "Q09-swap",
+      "text": "Find the blue snack packets on a folding table near lockers."
+    },
+    {
+      "id": "Q10-swap",
+      "text": "Show a person in a blue top standing on the wooden gym floor to the left of the entire block of chairs."
+    },
+    {
+      "id": "Q11-swap",
+      "text": "Find a person in a white jacket, purple shoes and a high bun bending over a bag on the floor."
+    },
+    {
+      "id": "Q12-swap",
+      "text": "Find someone in dark red reaching toward the drinks on the table next to the gym bleachers."
+    },
+    {
+      "id": "Q13-swap",
+      "text": "Find a person in a red shirt getting up from the chair behind the snack table."
+    }
+  ]
+}

@@ -119,8 +119,11 @@ sitting down / reaching to a step curve
 curve (bent now, upright either side), d=1.5 s, combined as
 z(identity score) + z(curve). On the zoom index it moves Q11
 57.5 s -> **V4 30.5 s** (bending window ~28-34 s) and Q13
-51.0 s -> **V4 9.0 s** (getting-up window ~10-12 s), Q12 54.0 -> 54.5 s,
-others unchanged: **13/13 on the tuning queries**, which proves little
+51.0 s -> **V4 9.0 s** (getting-up window ~10-12 s; 9.0 s is 1 s before
+that window, so Q13 counts as right-video/near-moment, i.e. partial
+under a strict window, correct only with a +-2 s tolerance), Q12
+54.0 -> 54.5 s, others unchanged: **12/13 strict + Q13 partial on
+the tuning queries**, which proves little
 beyond the mechanism working -- the reversed control (sitting-down
 prompts on Q13) peaks elsewhere (V4 48.5 s), as it should. Direction
 verbs (walking left) are deliberately not in the table: pose prompts
@@ -254,8 +257,9 @@ python main.py search --index index --queries queries.json --out answers.json --
    videos are added -- correct Q01 z=1.51 already sits below partial Q11
    z=1.81), which is why `metrics.json` now also records the raw cosine of
    the winning view, whose scale does not depend on the query set.
-   `status` is always `FOUND` in this baseline: there is no calibrated
-   rejection threshold yet, and none can be read off these five queries
+   `status` is always `FOUND` in this Stage 1 baseline (Stage 3 adds
+   `NOT_FOUND` rejection, see below): no calibrated rejection
+   threshold can be read off these five queries
    (under centre-crop, wrong Q05 at 0.2588 outscored correct Q04 at 0.2443).
    Learning when to return no match is Stage 3's job.
 
@@ -388,7 +392,7 @@ letterbox is tuning on the test set, not a generalisation estimate.
   videos; index → save → fresh load → search round-trip; contact-sheet
   generation, word-wrap and known-miss marking; exact answer schema;
   preprocessing view shapes; temporal-query parsing; sustained-interval
-  hysteresis; search refuses backend mismatch). **17/17 passed** via the
+  hysteresis; search refuses backend mismatch). **19/19 passed** via the
   documented command above.
 - Centre mode reproduces the original Stage 1 answers exactly, confirming
   the refactor (grab()-skip, batched text, explicit backends) did not
@@ -396,12 +400,68 @@ letterbox is tuning on the test set, not a generalisation estimate.
 - Manual check: open `contact_sheet.jpg` (committed copy: `contact_sheet.svg`, same image embedded, since the push tool is text-only), confirm each labelled frame
   visibly contains the queried evidence at the stated timestamp.
 
+## Stage 3: negative queries / rejection (30 Dec 2026)
+
+Baseline first: the frozen Stage 2 system (zoom index +
+`--transition-mode auto`) on all 20 queries is saved in
+`experiments/stage3_baseline/` -- always `FOUND`, including the four
+absent near-matches. Eye-verified truth for Q14-Q20 (full-res frames):
+present = Q15 (small sign on slim pole, V1), Q17 (light handbag on
+black bench beside seated person in light top, V1 58 s), Q19 (customer
+in dark sunglasses at the snack table, V4 ~50-52 s); absent = Q14
+(cyclist in gym), Q16 (yellow school bus; the bus is white), Q18
+(yellow motorcycle helmet in locker hallway), Q20 (red bicycle beside
+pink bench).
+
+`--rejection-mode auto` (off by default) asks which fact in the query
+has no evidence. Features, all logged per pick in `metrics.json`:
+contrast swap, blur/empty-room erase, empty-scene difference,
+subject/context joint evidence, raw cosine, margin, peak, duration --
+combined by a small sign-constrained logistic model -- plus, after
+external review, three fact checks over **every view within +-1 s of
+the pick** (the winning box often cuts off the evidence): subject
+deletion (full query vs context alone; if deleting the subject costs
+nothing the match is scenery), a decoy line-up (subject vs
+suitcase/trolley/person/"nothing" in the same context, general list,
+never per query), and a weakest-fact veto (the lowest fact decides; a
+great background cannot outvote a missing object). Action/direction/
+order facts are logged `UNVERIFIED`, never vetoed. Below threshold or
+vetoed, the answer is exactly `{"id": ..., "status": "NOT_FOUND"}`.
+
+Calibration (`experiments/stage3_calibration.py`, Q01-Q13 present +
+synthetic detail-swapped absents only; Q14-Q20 and fresh queries never
+used): threshold rule is "keep every genuine calibration query" (just
+below Q12, the lowest genuine score), veto just below the weakest
+genuine calibration fact. Leave-one-source-query-out genuine scores
+fall to -3.70 (Q05): keeping every LOO genuine score would reject only
+1/13 synthetic absents, so the small-sample instability and the full
+trade-off curve are published in `experiments/stage3_calibration.json`
+rather than hidden. At the chosen threshold calibration is 13/13
+genuine kept, 6/13 synthetic rejected -- genuine recall prioritised
+over absent rejection, explicitly.
+
+Results (`experiments/stage3_comparison.md`): all 20 queries **16/16
+genuine kept, 3/4 absent rejected (19/20, balanced 87.5%** vs 50%
+always-`FOUND`); Q20 remains a false `FOUND` because its weakest fact
+(-0.007) overlaps genuine Q08/Q15/Q17. Q14-Q20 are no longer held out,
+so the honest number is the fresh set: `queries_fresh20.json`, 10
+present / 10 absent, labels authored before a single run --
+**8/10 genuine kept, 7/10 absent rejected, balanced 75%**.
+OWL-ViT was tried as a verifier and rejected (genuine small-object
+scores overlap absent ones).
+
+Submitted Stage 3 answers were produced with:
+`python main.py search --index index --queries queries_all20.json --out answers.json --transition-mode auto --rejection-mode auto`
+(warm latency ~35 s for 20 queries on CPU vs ~4.5 s baseline search,
+about 8-10x, because rejection embeds contrast/erase variants per
+query; measured, not hidden). Tests: 20/20.
+
 ## Limitations
 
 Single-frame CLIP retrieval has no notion of motion, direction ("walking
 left"), object identity, counting, negation, or event order; letterbox
 shrinks small objects (tiles help there, at 3× cost); margins are tiny;
-`FOUND` is uncalibrated; and five queries on two clips cannot validate
+`FOUND`/`NOT_FOUND` rejection is calibrated only on Q01-Q13 + synthetic swaps and still false-accepts missing-subject queries like Q20/F13/F17/F20 (see Stage 3); and five queries on two clips cannot validate
 generalisation. Those are exactly what later stages (small objects,
 negative queries, temporal reasoning) are for.
 

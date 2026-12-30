@@ -230,3 +230,34 @@ def test_split_views_match_zoom_views():
     assert [v["kind"] for v in main.preprocess_views(img, "split")] == \
         [v["kind"] for v in main.preprocess_views(img, "zoom")]
     assert main.DEFAULT_PREPROCESS == "letterbox"
+
+
+def test_contrast_swap_and_split():
+    assert main.contrast_swap("a bright yellow school bus") == \
+        "a dull white school truck"
+    assert main.split_subject_context(
+        "Show a cyclist riding across the wooden floor of the gym.") == \
+        ("a cyclist riding", "the wooden floor of the gym")
+    assert main.split_subject_context("Find a white bus") is None
+
+
+def test_rejection_score_threshold():
+    # Features at calibration centre score 0, below threshold -0.0969? No:
+    # score 0 >= threshold, so a centre-evidence candidate is accepted;
+    # a candidate with no contrast/erase evidence is rejected.
+    centre = dict(main.REJECTION_CENTER)
+    assert main.rejection_score(centre) >= main.REJECTION_THRESHOLD
+    weak = dict(centre, contrast_diff=-0.02, blur_drop=0.0,
+                empty_scene_diff=-0.02, raw_cosine=0.25)
+    assert main.rejection_score(weak) < main.REJECTION_THRESHOLD
+
+
+def test_split_between_and_decoy_veto_constants():
+    assert main.split_subject_context(
+        "Find someone riding a bicycle between parked cars.") == \
+        ("someone riding a bicycle", "parked cars")
+    # Veto sits below every genuine calibration weakest fact (-0.0145),
+    # so it cannot reject a calibration genuine; threshold keeps them all.
+    assert main.REJECTION_VETO_THRESHOLD < -0.0145
+    assert main.REJECTION_THRESHOLD < -1.2238
+    assert "nothing" in main.DECOY_SUBJECTS

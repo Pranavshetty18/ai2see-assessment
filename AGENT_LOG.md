@@ -75,3 +75,21 @@ One instruction, one check, one decision (per the brief).
   pytest 17/17.
 - Decisions: letterbox default restored; transition/split/zoom switchable
   experiments, not defaults, until they win on untuned queries.
+
+## Stage 3
+- Instruction: Q14-Q20, total 20, V1-V4, save baseline, build NOT_FOUND
+  rejection (erase residual, contrast, peak/margin/duration), calibrate
+  on a labelled subset, evaluate held-out, report false rejected/genuine lost.
+- Checks: baseline always-FOUND saved first; Q15/Q17/Q19 verified present
+  and Q14/Q16/Q18/Q20 absent at full res; calibration on Q01-Q13 +
+  synthetic detail-swaps only; OWL-ViT verifier tried and rejected
+  (scores overlap); pytest 19/19.
+- Decision: ship sign-constrained logistic rejection as switchable
+  --rejection-mode auto (off by default). Held-out: 3/4 absent rejected,
+  Q20 false FOUND, Q17/Q19 genuine lost -- reported, not tuned away.
+
+- Stage 3 refinement instruction: apply external review (threshold,
+  deletion, veto, neighbouring views, line-up, fresh queries).
+  Check run: pytest 20/20; Q01-Q20 search 16/16 genuine + 3/4 absent;
+  fresh20 single run 8/10 + 7/10. Decision: prioritise genuine
+  recall (keep-genuine threshold) and publish LOO instability.

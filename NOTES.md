@@ -163,3 +163,44 @@ Tests: see Stage 2 refinement (17/17).
   with order templates, region-aware "gone from foreground", cheap
   centroid track on existing motion crops for direction; keep
   temporal/transition modes explicit off-by-default switches.
+
+## Stage 3 (30 Dec 2026)
+- Baseline (Stage 2 system, Q01-Q20, always FOUND) saved in
+  experiments/stage3_baseline/ before changes. Truth eye-verified:
+  present Q15 sign, Q17 handbag, Q19 sunglasses customer; absent
+  Q14 cyclist-gym, Q16 yellow bus, Q18 yellow helmet, Q20 red bicycle.
+- Rejection (--rejection-mode auto, off default): contrast swap,
+  blur/empty-room erase from index thumbnails, empty-scene diff,
+  subject/context joint z, raw cosine, margin, peak, duration;
+  sign-constrained logistic, calibrated ONLY on Q01-Q13 present +
+  synthetic detail-swapped absents (stage3_calibration.py).
+  Calibration 10/13 kept, 11/13 synthetic rejected.
+- Held-out Q14-Q20: Q14/Q16/Q18 NOT_FOUND correct, Q15 kept,
+  Q17/Q19 genuine lost, Q20 false FOUND. All 20: 11/16 genuine,
+  3/4 absent rejected (stage3_comparison.md). Trade-off disclosed.
+- OWL-ViT verifier tried, rejected: genuine small-object scores
+  overlap absent; subject extraction fails for "a person ... helmet".
+- Cost: warm search ~43s/20 queries CPU vs ~4.5s baseline.
+
+- Refined after Claude review: threshold = keep every genuine
+  calibration query (-1.233, below Q12); LOO genuine scores to -3.70
+  published with trade-off curve (keeping every LOO genuine rejects
+  only 1/13 synthetic). Subject deletion + decoy line-up
+  (suitcase/trolley/person/nothing) + weakest-fact veto (-0.019),
+  fact checks over all views within +-1s, action/order UNVERIFIED.
+  All 20: 16/16 genuine, 3/4 absent, 19/20, balanced 87.5%; Q20
+  still false (weakest -0.007 overlaps genuine Q08/Q15/Q17).
+  Fresh 20 run once: 8/10 genuine, 7/10 absent, balanced 75%.
+  Cost ~35s/20 queries (~8-10x baseline, not 50x). Tests 20/20.
+- Grok review (30 Dec 2026, external review of Stage 3 pack): solid =
+  multi-feature inspectable rejection, explicit conservative calibration
+  rule with LOO/trade-off published, fact checks over evidence region
+  not just winning box, OWL-ViT discarded with measured reason, honest
+  cost. Fresh 75% balanced is the generalisation number; 19/20 secondary.
+  Weak: scene texture only partially mitigated (Q20 + fresh F13/F17/F20
+  false FOUND, weakest-fact inside genuine band), small-sample
+  calibration, search cost, box quality only indirectly improved.
+  Stage 4 direction: region-aware "gone"/order on existing curves +
+  residual, cheap centroid track on motion crops for direction,
+  per-video empty reference normalised by view kind, cheaper rejection
+  pass near threshold, held-out temporal suite authored before run.

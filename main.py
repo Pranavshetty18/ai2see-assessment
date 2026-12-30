@@ -26,9 +26,10 @@ in metrics.json), lightly smoothed over neighbouring sampled frames of
 the same video (0.25/0.5/0.25; ``--no-smoothing`` disables). The reported
 ``score`` is a ranking score, not a probability.
 ``--transition-mode auto`` adds a before/after pose-change curve for
-action verbs (getting up, bending); off by default. ``status`` is always
-``FOUND`` in this baseline: no calibrated rejection threshold exists yet
-(a wrong pick can outscore a correct one), so Stage 3 must add one.
+action verbs (getting up, bending); off by default. Stage 3 adds
+``--rejection-mode auto`` (off by default): a candidate pick must survive
+contrast/erase/joint-evidence checks (see rejection_features) or the
+answer is ``{"id": ..., "status": "NOT_FOUND"}``.
 
 Backends are explicit, never silent: default is Transformers CLIP; the
 open_clip LAION weights are a *different model* and are used only with
@@ -60,7 +61,7 @@ from importlib import metadata as importlib_metadata
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter
 
 VIDEO_EXTS = {".mp4", ".mov", ".avi", ".mkv", ".webm", ".m4v"}
 PROMPT_TEMPLATES = ("{}", "a video frame showing {}", "a surveillance camera view of {}")
@@ -952,10 +953,243 @@ def _frame_scores(backend, texts, embeddings, views, n_frames):
     return fuse_view_scores(view_scores, views, n_frames, texts)
 
 
+# --------------------------------------------------------------------------- #
+# Stage 3 rejection: when should search return nothing?
+# --------------------------------------------------------------------------- #
+# A fused-z peak always exists, even for absent events, so the peak alone
+# cannot reject. Instead the winning candidate must pass independent
+# checks that a scene-texture match typically fails:
+#   contrast  -- swapping the query's colour/detail words for different
+#                ones should make the winning crop score *worse*; if the
+#                swapped (wrong-detail) query scores as well, the detail
+#                was never evidenced (white bus answering "yellow bus").
+#   erase     -- blurring the winning box, or pasting the video's median
+#                ("empty room") thumbnail over it, should drop the score;
+#                if it does not, the box was not the evidence.
+#   joint     -- subject and context phrases split at a preposition must
+#                be evidenced in the *same* frame (min of their z curves),
+#                not in different videos (cyclist in V2 + gym in V3).
+#   peak/margin/duration/raw cosine -- how much the pick stands out.
+# Features are combined by a small logistic model whose weights/threshold
+# were calibrated ONLY on Q01-Q13 (present) plus synthetic absent queries
+# made by detail-swapping Q01-Q13; Q14-Q20 were held out for evaluation
+# (experiments/stage3_calibration.py). No per-query thresholds.
+CONTRAST_SWAPS = {
+    "yellow": "white", "red": "blue", "pink": "green", "black": "white",
+    "white": "black", "blue": "red", "green": "purple", "orange": "blue",
+    "silver": "gold", "gold": "silver", "purple": "green",
+    "light": "dark", "dark": "light", "bright": "dull",
+    "indoor": "outdoor", "bicycle": "motorcycle", "cyclist": "driver",
+    "pedestrian": "cyclist", "bus": "truck", "bench": "table",
+}
+REJECTION_FEATURES = ("raw_cosine", "contrast_diff", "empty_scene_diff",
+                      "blur_drop", "empty_drop", "margin", "peak_above_median",
+                      "duration_frac", "joint_z", "split_contrast_diff")
+# Filled from experiments/stage3_calibration.py (calibration subset only).
+REJECTION_CENTER = {
+    "raw_cosine": 0.3423,
+    "contrast_diff": 0.0086,
+    "empty_scene_diff": 0.0297,
+    "blur_drop": 0.0714,
+    "empty_drop": -0.0006,
+    "margin": 0.1712,
+    "peak_above_median": 2.1741,
+    "duration_frac": 0.1632,
+    "joint_z": 1.3226,
+    "split_contrast_diff": 0.0098,
+}
+REJECTION_SCALE = {
+    "raw_cosine": 0.0258,
+    "contrast_diff": 0.0152,
+    "empty_scene_diff": 0.0333,
+    "blur_drop": 0.0271,
+    "empty_drop": 0.0322,
+    "margin": 0.1923,
+    "peak_above_median": 0.5809,
+    "duration_frac": 0.0719,
+    "joint_z": 0.522,
+    "split_contrast_diff": 0.0179,
+}
+REJECTION_WEIGHTS = {
+    "raw_cosine": 0.2404,
+    "contrast_diff": 1.1334,
+    "empty_scene_diff": 0.3749,
+    "blur_drop": 0.5249,
+    "empty_drop": 0.1812,
+    "margin": -0.4358,
+    "peak_above_median": -0.1717,
+    "duration_frac": -0.7329,
+    "joint_z": 0.1836,
+    "split_contrast_diff": 0.0047,
+}
+REJECTION_THRESHOLD = -1.233  # keep every genuine calibration query
+# Weakest-fact veto: subject must beat decoys/"nothing" and add evidence
+# beyond context alone, on some view within +-1 s of the pick. Threshold
+# chosen on calibration queries only (see stage3_calibration.py).
+REJECTION_VETO_THRESHOLD = -0.019
+DECOY_SUBJECTS = ("a suitcase", "a trolley", "a person", "nothing")
+_MEDIAN_THUMB_CACHE: dict = {}
+
+
+def contrast_swap(text: str) -> str:
+    """Query with colour/detail words swapped for different ones."""
+    return re.sub(r"\b(" + "|".join(CONTRAST_SWAPS) + r")\b",
+                  lambda m: CONTRAST_SWAPS[m.group(1).lower()], text,
+                  flags=re.I)
+
+
+def split_subject_context(text: str):
+    """('a cyclist riding', 'the wooden floor of the gym') or None."""
+    parts = _split_with_prep(text)
+    return (parts[0], parts[2]) if parts else None
+
+
+def _split_with_prep(text: str):
+    cleaned = clean_query(text)
+    match = re.search(
+        r"\b(in|on|at|beside|near|across|past|behind|between|through|with|next to|"
+        r"to the left of|to the right of)\b\s+(.+)$", cleaned, flags=re.I)
+    if not match:
+        return None
+    subject = cleaned[:match.start()].strip()
+    context = match.group(2).strip()
+    return (subject, match.group(1), context) if subject and context else None
+
+
+def rejection_score(features: dict) -> float:
+    return float(sum(
+        REJECTION_WEIGHTS[name]
+        * (features[name] - REJECTION_CENTER[name]) / REJECTION_SCALE[name]
+        for name in REJECTION_FEATURES))
+
+
+def rejection_features(index_dir, backend, embeddings, frames, views,
+                       query_text, pick_idx, ranked, margin,
+                       raw_cosine, winning_box) -> dict:
+    """Evidence features for one candidate pick (see block comment)."""
+    frame = frames[pick_idx]
+    thumb = Image.open(index_dir / frame["thumb"]).convert("RGB")
+    w, h = thumb.size
+    box = winning_box or [0, 0, 1, 1]
+    px = (int(box[0] * w), int(box[1] * h),
+          max(int(box[2] * w), int(box[0] * w) + 1),
+          max(int(box[3] * h), int(box[1] * h) + 1))
+    crop = thumb.crop(px).resize((224, 224))
+    # Median thumbnail of this video = "empty room" reference, from the
+    # index alone (no original footage needed at search time).
+    cache_key = (str(index_dir), frame["video_id"], w, h)
+    if cache_key not in _MEDIAN_THUMB_CACHE:
+        same = [f for f in frames if f["video_id"] == frame["video_id"]]
+        stack = np.stack([np.asarray(
+            Image.open(index_dir / f["thumb"]).convert("RGB").resize((w, h)))
+            for f in same])
+        _MEDIAN_THUMB_CACHE[cache_key] = Image.fromarray(
+            np.median(stack, axis=0).astype(np.uint8))
+    empty_room = _MEDIAN_THUMB_CACHE[cache_key].crop(px).resize((224, 224))
+    blurred = crop.filter(ImageFilter.GaussianBlur(10))
+    swapped = contrast_swap(query_text)
+    split3 = _split_with_prep(query_text)
+    split = (split3[0], split3[2]) if split3 else None
+    # Decoy line-up: same context, believable wrong subjects + "nothing".
+    # General list by category, never per query; skip a decoy already
+    # named in the subject (e.g. "a person" for a person query).
+    decoys = []
+    if split3 is not None:
+        subj_words = set(re.findall(r"[a-z]+", split3[0].lower()))
+        for d in DECOY_SUBJECTS:
+            if d.split()[-1] not in subj_words:
+                decoys.append(f"{d} {split3[1]} {split3[2]}")
+    # One batched text-embedding call for every contrast/joint prompt.
+    texts = [query_text, swapped, "an empty scene with nothing happening"]
+    if split is not None:
+        texts += [split[0], contrast_swap(split[0]),
+                  split[1], contrast_swap(split[1])]
+    texts += decoys
+    text_emb = backend.embed_texts(texts)
+    img_emb = backend.embed_images([crop, empty_room, blurred])
+    cos = text_emb @ img_emb.T  # [orig/swap/empty] x [crop/empty/blur]
+    finite = ranked[np.isfinite(ranked)]
+    median, peak = float(np.median(finite)), float(np.max(finite))
+    duration = float(np.mean(finite > median + 0.5 * (peak - median)))
+    joint_z = 0.0
+    split_contrast = 0.0
+    if split is not None:
+        # Detail must hold for subject AND context separately: swapping
+        # either part's colour/detail words should hurt. min() means one
+        # unevidenced part (red bicycle / pink bench) cannot hide behind
+        # the other part matching the scene.
+        part_cos = text_emb[3:7] @ img_emb[0]
+        diffs = [part_cos[i] - part_cos[i + 1] for i in (0, 2)
+                 if contrast_swap(split[i // 2]).lower()
+                 != split[i // 2].lower()]
+        split_contrast = float(min(diffs)) if diffs else 0.0
+        # Subject/context frame curves from the same batched embeddings.
+        pair_scores, _win = fuse_view_scores(
+            text_emb[[3, 5]] @ embeddings.T, views, len(frames),
+            [split[0], split[1]])
+        subj, ctx = pair_scores[0], pair_scores[1]
+        joint_z = float(np.max(np.minimum(_robust_z(subj), _robust_z(ctx))))
+    # Neighbouring-view evidence: the winning box often cuts off the
+    # evidence (handbag, face), so fact checks search every view within
+    # +-1 s of the pick in the same video, using saved embeddings only
+    # (text-only, cheap). Each fact is a same-view difference, maximised
+    # over those views: the fact needs one view where it holds.
+    subject_lineup_margin = None
+    deletion_diff = None
+    context_margin = None
+    if split is not None:
+        neigh = [i for i, v in enumerate(views)
+                 if abs(v["frame_idx"] - pick_idx) <= 2
+                 and frames[v["frame_idx"]]["video_id"] == frame["video_id"]]
+        if neigh:
+            # rows: 0 full, 2 empty, 3 subject, 5 context, 7.. decoys
+            vc = text_emb @ embeddings[neigh].T
+            if decoys:
+                subject_lineup_margin = float(np.max(
+                    vc[0] - np.max(vc[7:7 + len(decoys)], axis=0)))
+            # Subject deletion: full query vs context alone. If deleting
+            # the subject costs nothing, the match is only scenery.
+            deletion_diff = float(np.max(vc[0] - vc[5]))
+            context_margin = float(np.max(vc[5] - vc[2]))
+    facts = [f for f in (subject_lineup_margin, deletion_diff)
+             if f is not None]
+    weakest_fact = float(min(facts)) if facts else None
+    # Action/direction/order cannot be verified from still views: mark
+    # UNVERIFIED in metrics, never veto on them.
+    unverified = []
+    if parse_action_transition(query_text) is not None or re.search(
+            r"\b(walking|running|riding|reaching|getting up|bending|"
+            r"left|right|after|before|gone)\b", query_text, re.I):
+        unverified.append("action/order")
+    return {
+        "raw_cosine": float(raw_cosine),
+        "contrast_diff": float(cos[0, 0] - cos[1, 0])
+        if swapped.lower() != query_text.lower() else 0.0,
+        "empty_scene_diff": float(cos[0, 0] - cos[2, 0]),
+        "blur_drop": float(cos[0, 0] - cos[0, 2]),
+        "empty_drop": float(cos[0, 0] - cos[0, 1]),
+        "margin": float(margin),
+        "peak_above_median": float(peak - median),
+        "duration_frac": duration,
+        "joint_z": joint_z,
+        "split_contrast_diff": split_contrast,
+        "_swapped_query": swapped,
+        "_split": list(split) if split else None,
+        "_decoys": decoys,
+        "_subject_lineup_margin": subject_lineup_margin,
+        "_deletion_diff": deletion_diff,
+        "_context_margin": context_margin,
+        "_weakest_fact": weakest_fact,
+        "_unverified": unverified,
+    }
+
+
+
 def search_index(index_dir: Path, queries: list[dict], backend,
                  smoothing: bool = True, temporal_mode: str = "off",
                  transition_mode: str = "off",
-                 fusion_weight: float | None = None
+                 fusion_weight: float | None = None,
+                 rejection_mode: str = "off"
                  ) -> tuple[list[dict], list[dict]]:
     embeddings, frames, _config, views = load_index(index_dir)
     video_ids = [f["video_id"] for f in frames]
@@ -1036,13 +1270,45 @@ def search_index(index_dir: Path, queries: list[dict], backend,
                      if video_ids[i] != frame["video_id"]
                      or abs(times[i] - frame["time_s"]) > 2.0]
         runner_up = max((ranked[i] for i in separated), default=float("nan"))
-        answers.append({
-            "id": query["id"],
-            "status": "FOUND",
-            "video_id": frame["video_id"],
-            "time_s": round(float(frame["time_s"]), 1),
-            "score": round(float(ranked[best]), 4),
-        })
+        wv_best = views[int(winning[qi][best])]
+        rejection = None
+        if rejection_mode == "auto":
+            feats = rejection_features(
+                index_dir, backend, embeddings, frames, views, query["text"],
+                best, ranked, float(ranked[best] - runner_up),
+                float(view_cosines[qi][int(winning[qi][best])]),
+                wv_best["box"])
+            score_r = rejection_score(feats)
+            weakest = feats.get("_weakest_fact")
+            vetoed = (weakest is not None
+                      and weakest <= REJECTION_VETO_THRESHOLD)
+            rejection = {"features": {k: round(v, 4) for k, v in feats.items()
+                                      if not k.startswith("_")},
+                         "swapped_query": feats["_swapped_query"],
+                         "split": feats["_split"],
+                         "decoys": feats.get("_decoys"),
+                         "subject_lineup_margin":
+                             feats.get("_subject_lineup_margin"),
+                         "deletion_diff": feats.get("_deletion_diff"),
+                         "context_margin": feats.get("_context_margin"),
+                         "weakest_fact": weakest,
+                         "veto_threshold": REJECTION_VETO_THRESHOLD,
+                         "vetoed": bool(vetoed),
+                         "unverified": feats.get("_unverified") or [],
+                         "rejection_score": round(score_r, 4),
+                         "threshold": REJECTION_THRESHOLD,
+                         "accepted": bool(score_r >= REJECTION_THRESHOLD
+                                          and not vetoed)}
+        if rejection is not None and not rejection["accepted"]:
+            answers.append({"id": query["id"], "status": "NOT_FOUND"})
+        else:
+            answers.append({
+                "id": query["id"],
+                "status": "FOUND",
+                "video_id": frame["video_id"],
+                "time_s": round(float(frame["time_s"]), 1),
+                "score": round(float(ranked[best]), 4),
+            })
         order = np.argsort(-ranked)
         top5, chosen = [], []
         for i in order:  # separated top-5 evidence frames
@@ -1067,12 +1333,14 @@ def search_index(index_dir: Path, queries: list[dict], backend,
                           float(view_cosines[qi][int(winning[qi][best])]),
                       "top5": top5,
                       "temporal": temporal_info,
-                      "transition": transition_info})
+                      "transition": transition_info,
+                      "rejection": rejection})
     return answers, picks
 
 
 def make_contact_sheet(index_dir: Path, picks: list[dict], out_path: Path,
-                       known_misses: set[str] | None = None) -> None:
+                       known_misses: set[str] | None = None,
+                       rejected: set[str] | None = None) -> None:
     known_misses = known_misses or set()
     cols = min(3, max(1, len(picks)))
     rows = (len(picks) + cols - 1) // cols
@@ -1094,13 +1362,15 @@ def make_contact_sheet(index_dir: Path, picks: list[dict], out_path: Path,
                      x + 4 + box[2] * thumb.width, y + 4 + box[3] * thumb.height],
                     outline=(0, 160, 0), width=3)
         q = pick["query"]
-        miss = q["id"] in known_misses
+        miss = q["id"] in known_misses or q["id"] in (rejected or set())
         if miss:  # red frame so a known miss never looks like a hit
             draw.rectangle([x + 1, y + 1, x + cell_w - 2, y + img_h + label_h - 2],
                            outline=(200, 0, 0), width=4)
         lines = [f"{q['id']}  {pick['frame']['video_id']}  "
                  f"t={pick['frame']['time_s']:.1f}s  score={pick['score']:.4f}"]
-        if miss:
+        if q["id"] in (rejected or set()):
+            lines.append("NOT_FOUND (rejected candidate shown)")
+        elif miss:
             lines.append("KNOWN MISS (manual check)")
         lines += textwrap.wrap(q["text"], width=40)[:3]
         for j, line in enumerate(lines):
@@ -1141,14 +1411,19 @@ def cmd_search(args) -> int:
     smoothing = not args.no_smoothing
     answers, picks = search_index(index_dir, queries, backend, smoothing,
                                   args.temporal_mode, args.transition_mode,
-                                  args.fusion_weight)  # warm-up pass
+                                  args.fusion_weight,
+                                  args.rejection_mode)  # warm-up pass
     # Median of 3 warm runs: a single timing is noise at this scale.
     warm_runs = []
-    for _ in range(3):
+    # Rejection embeds contrast/erase variants per query, so repeating it
+    # 3x for a median would triple an already expensive search; one warm
+    # run is reported honestly in that mode.
+    for _ in range(1 if args.rejection_mode == "auto" else 3):
         started = time.perf_counter()
         answers, picks = search_index(index_dir, queries, backend, smoothing,
                                       args.temporal_mode, args.transition_mode,
-                                      args.fusion_weight)
+                                      args.fusion_weight,
+                                      args.rejection_mode)
         warm_runs.append(time.perf_counter() - started)
     warm_runs_sorted = sorted(warm_runs)
     warm_s = warm_runs_sorted[len(warm_runs_sorted) // 2]
@@ -1157,7 +1432,10 @@ def cmd_search(args) -> int:
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(json.dumps(answers, indent=2))
     sheet_path = out_path.parent / "contact_sheet.jpg"
-    make_contact_sheet(index_dir, picks, sheet_path, set(args.known_miss or []))
+    rejected = {p["query"]["id"] for p in picks
+                if p.get("rejection") and not p["rejection"]["accepted"]}
+    make_contact_sheet(index_dir, picks, sheet_path,
+                       set(args.known_miss or []), rejected)
     metrics = {
         "model": config.get("model"),
         "model_revision": config.get("model_revision"),
@@ -1170,6 +1448,7 @@ def cmd_search(args) -> int:
         "smoothing": smoothing,
         "temporal_mode": args.temporal_mode,
         "transition_mode": args.transition_mode,
+        "rejection_mode": args.rejection_mode,
         "fusion_weight": args.fusion_weight,
         "frames_processed": config.get("frames_processed"),
         "index_bytes": config.get("index_bytes"),
@@ -1178,7 +1457,9 @@ def cmd_search(args) -> int:
         "indexing_time_s": config.get("indexing_time_s"),
         "warm_query_latency_s_for_all_queries": round(warm_s, 4),
         "warm_query_latency_runs_s": [round(t, 4) for t in warm_runs],
-        "warm_query_latency_statistic": "median of 3 warm runs",
+        "warm_query_latency_statistic": (
+            "single warm run (rejection mode)" if args.rejection_mode == "auto"
+            else "median of 3 warm runs"),
         "queries": len(queries),
         "picks": [{"id": p["query"]["id"], "video_id": p["frame"]["video_id"],
                    "time_s": p["frame"]["time_s"],
@@ -1190,6 +1471,7 @@ def cmd_search(args) -> int:
                    "raw_cosine_winning_view":
                        round(p.get("raw_cosine_winning_view", float("nan")), 4),
                    "transition": p.get("transition"),
+                   "rejection": p.get("rejection"),
                    "top5": p.get("top5"),
                    "temporal": p["temporal"]} for p in picks],
     }
@@ -1244,6 +1526,11 @@ def main(argv=None) -> int:
                           help="Fixed zoom fusion weight for every query "
                                "(default: query-adaptive colour rule, which "
                                "is tuned on Q01-Q13; use this to ablate it)")
+    p_search.add_argument("--rejection-mode", choices=("off", "auto"),
+                          default="off",
+                          help="auto: Stage 3 contrast/erase/joint-evidence "
+                               "rejection; weak candidates return NOT_FOUND "
+                               "(default off = always FOUND baseline)")
     p_search.add_argument("--known-miss", action="append", default=None,
                           metavar="QUERY_ID",
                           help="Mark this query as a known miss on the "

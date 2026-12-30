@@ -1,0 +1,2365 @@
+{
+  "model": "openai/clip-vit-base-patch32",
+  "model_revision": "3d74acf9a28c67741b2f4f2ea7635f0aaf6f0268",
+  "backend": "transformers-clip",
+  "device": "cpu",
+  "preprocess": "zoom",
+  "views_per_frame": 10.96,
+  "views_total": 5261,
+  "views_by_kind": {
+    "full": 480,
+    "grid": 2880,
+    "motion": 1901
+  },
+  "smoothing": true,
+  "temporal_mode": "off",
+  "transition_mode": "auto",
+  "rejection_mode": "auto",
+  "fusion_weight": null,
+  "frames_processed": 480,
+  "index_bytes": 17095988,
+  "embeddings_file_bytes": 10026094,
+  "thumbnails_bytes": 6390415,
+  "indexing_time_s": 822.677,
+  "warm_query_latency_s_for_all_queries": 29.964,
+  "warm_query_latency_runs_s": [
+    29.964
+  ],
+  "warm_query_latency_statistic": "single warm run (rejection mode)",
+  "queries": 20,
+  "picks": [
+    {
+      "id": "F01",
+      "video_id": "V1",
+      "time_s": 25.0,
+      "score": 1.3877,
+      "score_raw_full_query": 1.478,
+      "margin_to_separated_runner_up": 0.1185,
+      "winning_view": {
+        "kind": "motion",
+        "box": [
+          0.1182,
+          0.0741,
+          0.4646,
+          0.6898
+        ]
+      },
+      "raw_cosine_winning_view": 0.3465,
+      "transition": null,
+      "rejection": {
+        "features": {
+          "raw_cosine": 0.3465,
+          "contrast_diff": 0.0252,
+          "empty_scene_diff": 0.0143,
+          "blur_drop": 0.068,
+          "empty_drop": -0.0094,
+          "margin": 0.1185,
+          "peak_above_median": 0.4435,
+          "duration_frac": 0.0958,
+          "joint_z": 0.5792,
+          "split_contrast_diff": 0.0309
+        },
+        "swapped_query": "Show rows of benches in an outdoor waiting area.",
+        "split": [
+          "rows of benches",
+          "an indoor waiting area"
+        ],
+        "decoys": [
+          "a suitcase in an indoor waiting area",
+          "a trolley in an indoor waiting area",
+          "a person in an indoor waiting area",
+          "nothing in an indoor waiting area"
+        ],
+        "subject_lineup_margin": -0.012739807367324829,
+        "deletion_diff": -6.410479545593262e-05,
+        "context_margin": 0.07968038320541382,
+        "weakest_fact": -0.012739807367324829,
+        "veto_threshold": -0.019,
+        "vetoed": false,
+        "unverified": [],
+        "rejection_score": 2.0496,
+        "threshold": -1.233,
+        "accepted": true
+      },
+      "top5": [
+        {
+          "video_id": "V1",
+          "time_s": 25.0,
+          "score": 1.3877,
+          "winning_kind": "motion",
+          "box": [
+            0.1182,
+            0.0741,
+            0.4646,
+            0.6898
+          ]
+        },
+        {
+          "video_id": "V3",
+          "time_s": 2.0,
+          "score": 1.2692,
+          "winning_kind": "motion",
+          "box": [
+            0.6198,
+            0.0019,
+            0.7875,
+            0.3
+          ]
+        },
+        {
+          "video_id": "V3",
+          "time_s": 26.5,
+          "score": 1.262,
+          "winning_kind": "motion",
+          "box": [
+            0.6203,
+            0.0037,
+            0.787,
+            0.3
+          ]
+        },
+        {
+          "video_id": "V4",
+          "time_s": 39.0,
+          "score": 1.261,
+          "winning_kind": "grid",
+          "box": [
+            0.6536,
+            0.3797,
+            1.0,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V4",
+          "time_s": 52.0,
+          "score": 1.2508,
+          "winning_kind": "grid",
+          "box": [
+            0.6536,
+            0.3797,
+            1.0,
+            1.0
+          ]
+        }
+      ],
+      "temporal": null
+    },
+    {
+      "id": "F02",
+      "video_id": "V2",
+      "time_s": 16.5,
+      "score": 3.8002,
+      "score_raw_full_query": 3.8939,
+      "margin_to_separated_runner_up": 0.0444,
+      "winning_view": {
+        "kind": "grid",
+        "box": [
+          0.0,
+          0.3796,
+          0.349,
+          1.0
+        ]
+      },
+      "raw_cosine_winning_view": 0.3608,
+      "transition": null,
+      "rejection": {
+        "features": {
+          "raw_cosine": 0.3608,
+          "contrast_diff": 0.0803,
+          "empty_scene_diff": 0.1197,
+          "blur_drop": 0.1217,
+          "empty_drop": 0.1142,
+          "margin": 0.0444,
+          "peak_above_median": 3.6258,
+          "duration_frac": 0.0875,
+          "joint_z": 1.9794,
+          "split_contrast_diff": 0.0618
+        },
+        "swapped_query": "Find a large black truck in a parking lot.",
+        "split": [
+          "a large white bus",
+          "a parking lot"
+        ],
+        "decoys": [
+          "a suitcase in a parking lot",
+          "a trolley in a parking lot",
+          "a person in a parking lot",
+          "nothing in a parking lot"
+        ],
+        "subject_lineup_margin": 0.07951802015304565,
+        "deletion_diff": 0.10347115993499756,
+        "context_margin": 0.06334882974624634,
+        "weakest_fact": 0.07951802015304565,
+        "veto_threshold": -0.019,
+        "vetoed": false,
+        "unverified": [],
+        "rejection_score": 9.0251,
+        "threshold": -1.233,
+        "accepted": true
+      },
+      "top5": [
+        {
+          "video_id": "V2",
+          "time_s": 16.5,
+          "score": 3.8002,
+          "winning_kind": "grid",
+          "box": [
+            0.0,
+            0.3796,
+            0.349,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V2",
+          "time_s": 19.0,
+          "score": 3.7558,
+          "winning_kind": "grid",
+          "box": [
+            0.651,
+            0.3796,
+            1.0,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V2",
+          "time_s": 21.5,
+          "score": 3.0666,
+          "winning_kind": "grid",
+          "box": [
+            0.651,
+            0.3796,
+            1.0,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V2",
+          "time_s": 14.0,
+          "score": 2.8811,
+          "winning_kind": "grid",
+          "box": [
+            0.0,
+            0.3796,
+            0.349,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V2",
+          "time_s": 57.5,
+          "score": 2.4261,
+          "winning_kind": "grid",
+          "box": [
+            0.651,
+            0.0,
+            1.0,
+            0.6204
+          ]
+        }
+      ],
+      "temporal": null
+    },
+    {
+      "id": "F03",
+      "video_id": "V2",
+      "time_s": 31.0,
+      "score": 3.2496,
+      "score_raw_full_query": 3.3303,
+      "margin_to_separated_runner_up": 0.1655,
+      "winning_view": {
+        "kind": "motion",
+        "box": [
+          0.0,
+          0.3556,
+          0.3026,
+          0.8935
+        ]
+      },
+      "raw_cosine_winning_view": 0.3643,
+      "transition": null,
+      "rejection": {
+        "features": {
+          "raw_cosine": 0.3643,
+          "contrast_diff": 0.0093,
+          "empty_scene_diff": 0.0853,
+          "blur_drop": 0.0753,
+          "empty_drop": 0.0735,
+          "margin": 0.1655,
+          "peak_above_median": 2.8553,
+          "duration_frac": 0.1229,
+          "joint_z": 2.0907,
+          "split_contrast_diff": 0.014
+        },
+        "swapped_query": "Show someone riding a motorcycle between parked cars.",
+        "split": [
+          "someone riding a bicycle",
+          "parked cars"
+        ],
+        "decoys": [
+          "a suitcase between parked cars",
+          "a trolley between parked cars",
+          "a person between parked cars",
+          "nothing between parked cars"
+        ],
+        "subject_lineup_margin": 0.04959815740585327,
+        "deletion_diff": 0.07993578910827637,
+        "context_margin": 0.04857945442199707,
+        "weakest_fact": 0.04959815740585327,
+        "veto_threshold": -0.019,
+        "vetoed": false,
+        "unverified": [
+          "action/order"
+        ],
+        "rejection_score": 1.8709,
+        "threshold": -1.233,
+        "accepted": true
+      },
+      "top5": [
+        {
+          "video_id": "V2",
+          "time_s": 31.0,
+          "score": 3.2496,
+          "winning_kind": "motion",
+          "box": [
+            0.0,
+            0.3556,
+            0.3026,
+            0.8935
+          ]
+        },
+        {
+          "video_id": "V2",
+          "time_s": 33.5,
+          "score": 3.0841,
+          "winning_kind": "grid",
+          "box": [
+            0.3255,
+            0.3796,
+            0.6745,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V2",
+          "time_s": 38.0,
+          "score": 2.4753,
+          "winning_kind": "grid",
+          "box": [
+            0.651,
+            0.3796,
+            1.0,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V2",
+          "time_s": 51.5,
+          "score": 2.4567,
+          "winning_kind": "full",
+          "box": [
+            0.0,
+            0.0,
+            1.0,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V2",
+          "time_s": 28.5,
+          "score": 2.3193,
+          "winning_kind": "grid",
+          "box": [
+            0.0,
+            0.3796,
+            0.349,
+            1.0
+          ]
+        }
+      ],
+      "temporal": null
+    },
+    {
+      "id": "F04",
+      "video_id": "V1",
+      "time_s": 25.0,
+      "score": 2.6855,
+      "score_raw_full_query": 2.7449,
+      "margin_to_separated_runner_up": 0.0786,
+      "winning_view": {
+        "kind": "motion",
+        "box": [
+          0.1182,
+          0.0741,
+          0.4646,
+          0.6898
+        ]
+      },
+      "raw_cosine_winning_view": 0.3226,
+      "transition": null,
+      "rejection": {
+        "features": {
+          "raw_cosine": 0.3226,
+          "contrast_diff": 0.0112,
+          "empty_scene_diff": -0.0144,
+          "blur_drop": 0.0911,
+          "empty_drop": -0.0103,
+          "margin": 0.0786,
+          "peak_above_median": 1.8447,
+          "duration_frac": 0.1771,
+          "joint_z": 1.6317,
+          "split_contrast_diff": 0.0236
+        },
+        "swapped_query": "Find a person seated on a green table near a window.",
+        "split": [
+          "a person seated",
+          "a pink bench near a window"
+        ],
+        "decoys": [
+          "a suitcase on a pink bench near a window",
+          "a trolley on a pink bench near a window",
+          "nothing on a pink bench near a window"
+        ],
+        "subject_lineup_margin": 0.016599714756011963,
+        "deletion_diff": 0.02235947549343109,
+        "context_margin": 0.0080643892288208,
+        "weakest_fact": 0.016599714756011963,
+        "veto_threshold": -0.019,
+        "vetoed": false,
+        "unverified": [],
+        "rejection_score": 0.1152,
+        "threshold": -1.233,
+        "accepted": true
+      },
+      "top5": [
+        {
+          "video_id": "V1",
+          "time_s": 25.0,
+          "score": 2.6855,
+          "winning_kind": "motion",
+          "box": [
+            0.1182,
+            0.0741,
+            0.4646,
+            0.6898
+          ]
+        },
+        {
+          "video_id": "V1",
+          "time_s": 28.5,
+          "score": 2.6068,
+          "winning_kind": "grid",
+          "box": [
+            0.0,
+            0.0,
+            0.349,
+            0.6204
+          ]
+        },
+        {
+          "video_id": "V1",
+          "time_s": 20.5,
+          "score": 2.5142,
+          "winning_kind": "grid",
+          "box": [
+            0.0,
+            0.0,
+            0.349,
+            0.6204
+          ]
+        },
+        {
+          "video_id": "V1",
+          "time_s": 33.5,
+          "score": 2.4709,
+          "winning_kind": "grid",
+          "box": [
+            0.0,
+            0.0,
+            0.349,
+            0.6204
+          ]
+        },
+        {
+          "video_id": "V1",
+          "time_s": 39.5,
+          "score": 2.4525,
+          "winning_kind": "grid",
+          "box": [
+            0.0,
+            0.0,
+            0.349,
+            0.6204
+          ]
+        }
+      ],
+      "temporal": null
+    },
+    {
+      "id": "F05",
+      "video_id": "V1",
+      "time_s": 27.0,
+      "score": 2.6691,
+      "score_raw_full_query": 2.6684,
+      "margin_to_separated_runner_up": 0.0227,
+      "winning_view": {
+        "kind": "grid",
+        "box": [
+          0.3255,
+          0.3796,
+          0.6745,
+          1.0
+        ]
+      },
+      "raw_cosine_winning_view": 0.3506,
+      "transition": null,
+      "rejection": {
+        "features": {
+          "raw_cosine": 0.3506,
+          "contrast_diff": 0.0373,
+          "empty_scene_diff": 0.0467,
+          "blur_drop": 0.0871,
+          "empty_drop": -0.0235,
+          "margin": 0.0227,
+          "peak_above_median": 1.7532,
+          "duration_frac": 0.25,
+          "joint_z": 1.5853,
+          "split_contrast_diff": 0.0624
+        },
+        "swapped_query": "Show a camouflage backpack resting on a white table.",
+        "split": [
+          "a camouflage backpack resting",
+          "a black bench"
+        ],
+        "decoys": [
+          "a suitcase on a black bench",
+          "a trolley on a black bench",
+          "a person on a black bench",
+          "nothing on a black bench"
+        ],
+        "subject_lineup_margin": 0.0290144681930542,
+        "deletion_diff": 0.031433701515197754,
+        "context_margin": 0.08529147505760193,
+        "weakest_fact": 0.0290144681930542,
+        "veto_threshold": -0.019,
+        "vetoed": false,
+        "unverified": [],
+        "rejection_score": 2.2658,
+        "threshold": -1.233,
+        "accepted": true
+      },
+      "top5": [
+        {
+          "video_id": "V1",
+          "time_s": 27.0,
+          "score": 2.6691,
+          "winning_kind": "grid",
+          "box": [
+            0.3255,
+            0.3796,
+            0.6745,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V1",
+          "time_s": 50.0,
+          "score": 2.6464,
+          "winning_kind": "grid",
+          "box": [
+            0.3255,
+            0.3796,
+            0.6745,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V1",
+          "time_s": 11.5,
+          "score": 2.5951,
+          "winning_kind": "grid",
+          "box": [
+            0.3255,
+            0.3796,
+            0.6745,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V1",
+          "time_s": 19.0,
+          "score": 2.5936,
+          "winning_kind": "grid",
+          "box": [
+            0.3255,
+            0.3796,
+            0.6745,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V1",
+          "time_s": 58.0,
+          "score": 2.5793,
+          "winning_kind": "grid",
+          "box": [
+            0.3255,
+            0.3796,
+            0.6745,
+            1.0
+          ]
+        }
+      ],
+      "temporal": null
+    },
+    {
+      "id": "F06",
+      "video_id": "V2",
+      "time_s": 24.5,
+      "score": 2.4233,
+      "score_raw_full_query": 2.4938,
+      "margin_to_separated_runner_up": 0.0975,
+      "winning_view": {
+        "kind": "grid",
+        "box": [
+          0.651,
+          0.3796,
+          1.0,
+          1.0
+        ]
+      },
+      "raw_cosine_winning_view": 0.3316,
+      "transition": null,
+      "rejection": {
+        "features": {
+          "raw_cosine": 0.3316,
+          "contrast_diff": 0.0142,
+          "empty_scene_diff": 0.0847,
+          "blur_drop": 0.0768,
+          "empty_drop": 0.0017,
+          "margin": 0.0975,
+          "peak_above_median": 2.1669,
+          "duration_frac": 0.25,
+          "joint_z": 1.8194,
+          "split_contrast_diff": 0.0113
+        },
+        "swapped_query": "Find a small blue fire hydrant on grass beside a parking lot.",
+        "split": [
+          "a small red fire hydrant",
+          "grass beside a parking lot"
+        ],
+        "decoys": [
+          "a suitcase on grass beside a parking lot",
+          "a trolley on grass beside a parking lot",
+          "a person on grass beside a parking lot",
+          "nothing on grass beside a parking lot"
+        ],
+        "subject_lineup_margin": 0.021297365427017212,
+        "deletion_diff": 0.029737085103988647,
+        "context_margin": 0.051880449056625366,
+        "weakest_fact": 0.021297365427017212,
+        "veto_threshold": -0.019,
+        "vetoed": false,
+        "unverified": [],
+        "rejection_score": 0.5167,
+        "threshold": -1.233,
+        "accepted": true
+      },
+      "top5": [
+        {
+          "video_id": "V2",
+          "time_s": 24.5,
+          "score": 2.4233,
+          "winning_kind": "grid",
+          "box": [
+            0.651,
+            0.3796,
+            1.0,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V2",
+          "time_s": 47.5,
+          "score": 2.3259,
+          "winning_kind": "grid",
+          "box": [
+            0.0,
+            0.0,
+            0.349,
+            0.6204
+          ]
+        },
+        {
+          "video_id": "V2",
+          "time_s": 32.5,
+          "score": 2.3003,
+          "winning_kind": "grid",
+          "box": [
+            0.651,
+            0.3796,
+            1.0,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V2",
+          "time_s": 59.5,
+          "score": 2.2799,
+          "winning_kind": "grid",
+          "box": [
+            0.651,
+            0.3796,
+            1.0,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V2",
+          "time_s": 28.5,
+          "score": 2.2632,
+          "winning_kind": "grid",
+          "box": [
+            0.651,
+            0.3796,
+            1.0,
+            1.0
+          ]
+        }
+      ],
+      "temporal": null
+    },
+    {
+      "id": "F07",
+      "video_id": "V3",
+      "time_s": 22.0,
+      "score": 2.9754,
+      "score_raw_full_query": 2.9319,
+      "margin_to_separated_runner_up": 0.0251,
+      "winning_view": {
+        "kind": "motion",
+        "box": [
+          0.1604,
+          0.4324,
+          0.4797,
+          1.0
+        ]
+      },
+      "raw_cosine_winning_view": 0.3418,
+      "transition": null,
+      "rejection": {
+        "features": {
+          "raw_cosine": 0.3418,
+          "contrast_diff": 0.0086,
+          "empty_scene_diff": -0.0039,
+          "blur_drop": 0.1023,
+          "empty_drop": -0.0004,
+          "margin": 0.0251,
+          "peak_above_median": 1.8966,
+          "duration_frac": 0.2313,
+          "joint_z": 0.7256,
+          "split_contrast_diff": 0.0067
+        },
+        "swapped_query": "Show gold drink dispensers on a table near gym bleachers.",
+        "split": [
+          "silver drink dispensers",
+          "a table near gym bleachers"
+        ],
+        "decoys": [
+          "a suitcase on a table near gym bleachers",
+          "a trolley on a table near gym bleachers",
+          "a person on a table near gym bleachers",
+          "nothing on a table near gym bleachers"
+        ],
+        "subject_lineup_margin": -0.018606036901474,
+        "deletion_diff": -0.02263490855693817,
+        "context_margin": 0.07699790596961975,
+        "weakest_fact": -0.02263490855693817,
+        "veto_threshold": -0.019,
+        "vetoed": true,
+        "unverified": [],
+        "rejection_score": -0.2733,
+        "threshold": -1.233,
+        "accepted": false
+      },
+      "top5": [
+        {
+          "video_id": "V3",
+          "time_s": 22.0,
+          "score": 2.9754,
+          "winning_kind": "motion",
+          "box": [
+            0.1604,
+            0.4324,
+            0.4797,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V3",
+          "time_s": 19.0,
+          "score": 2.9503,
+          "winning_kind": "motion",
+          "box": [
+            0.1583,
+            0.4056,
+            0.4927,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V3",
+          "time_s": 13.5,
+          "score": 2.8106,
+          "winning_kind": "motion",
+          "box": [
+            0.1604,
+            0.4407,
+            0.475,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V3",
+          "time_s": 25.5,
+          "score": 2.7151,
+          "winning_kind": "motion",
+          "box": [
+            0.1677,
+            0.4769,
+            0.462,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V3",
+          "time_s": 2.0,
+          "score": 2.6026,
+          "winning_kind": "grid",
+          "box": [
+            0.0,
+            0.3796,
+            0.349,
+            1.0
+          ]
+        }
+      ],
+      "temporal": null
+    },
+    {
+      "id": "F08",
+      "video_id": "V4",
+      "time_s": 0.0,
+      "score": 3.2065,
+      "score_raw_full_query": 3.1855,
+      "margin_to_separated_runner_up": 0.0846,
+      "winning_view": {
+        "kind": "motion",
+        "box": [
+          0.4464,
+          0.5998,
+          0.6026,
+          0.8797
+        ]
+      },
+      "raw_cosine_winning_view": 0.3636,
+      "transition": null,
+      "rejection": {
+        "features": {
+          "raw_cosine": 0.3636,
+          "contrast_diff": 0.0088,
+          "empty_scene_diff": 0.0451,
+          "blur_drop": 0.0964,
+          "empty_drop": -0.0239,
+          "margin": 0.0846,
+          "peak_above_median": 2.2872,
+          "duration_frac": 0.1625,
+          "joint_z": 1.2427,
+          "split_contrast_diff": 0.0116
+        },
+        "swapped_query": "Find blue snack packets on a table near lockers.",
+        "split": [
+          "orange snack packets",
+          "a table near lockers"
+        ],
+        "decoys": [
+          "a suitcase on a table near lockers",
+          "a trolley on a table near lockers",
+          "a person on a table near lockers",
+          "nothing on a table near lockers"
+        ],
+        "subject_lineup_margin": 0.006541162729263306,
+        "deletion_diff": 0.03600373864173889,
+        "context_margin": 0.09135258197784424,
+        "weakest_fact": 0.006541162729263306,
+        "veto_threshold": -0.019,
+        "vetoed": false,
+        "unverified": [],
+        "rejection_score": 0.8846,
+        "threshold": -1.233,
+        "accepted": true
+      },
+      "top5": [
+        {
+          "video_id": "V4",
+          "time_s": 0.0,
+          "score": 3.2065,
+          "winning_kind": "motion",
+          "box": [
+            0.4464,
+            0.5998,
+            0.6026,
+            0.8797
+          ]
+        },
+        {
+          "video_id": "V4",
+          "time_s": 4.5,
+          "score": 3.1219,
+          "winning_kind": "motion",
+          "box": [
+            0.4458,
+            0.5951,
+            0.6021,
+            0.875
+          ]
+        },
+        {
+          "video_id": "V4",
+          "time_s": 58.5,
+          "score": 3.0999,
+          "winning_kind": "motion",
+          "box": [
+            0.4458,
+            0.5998,
+            0.6021,
+            0.8797
+          ]
+        },
+        {
+          "video_id": "V4",
+          "time_s": 16.0,
+          "score": 2.8152,
+          "winning_kind": "motion",
+          "box": [
+            0.449,
+            0.5998,
+            0.6052,
+            0.8797
+          ]
+        },
+        {
+          "video_id": "V4",
+          "time_s": 7.0,
+          "score": 2.764,
+          "winning_kind": "motion",
+          "box": [
+            0.4458,
+            0.5998,
+            0.6021,
+            0.8797
+          ]
+        }
+      ],
+      "temporal": null
+    },
+    {
+      "id": "F09",
+      "video_id": "V3",
+      "time_s": 8.0,
+      "score": 2.3664,
+      "score_raw_full_query": 2.3827,
+      "margin_to_separated_runner_up": 0.2194,
+      "winning_view": {
+        "kind": "motion",
+        "box": [
+          0.1766,
+          0.3843,
+          0.5229,
+          1.0
+        ]
+      },
+      "raw_cosine_winning_view": 0.3488,
+      "transition": null,
+      "rejection": {
+        "features": {
+          "raw_cosine": 0.3488,
+          "contrast_diff": 0.0225,
+          "empty_scene_diff": 0.0127,
+          "blur_drop": 0.0967,
+          "empty_drop": 0.0005,
+          "margin": 0.2194,
+          "peak_above_median": 1.618,
+          "duration_frac": 0.2313,
+          "joint_z": 0.8368,
+          "split_contrast_diff": 0.0219
+        },
+        "swapped_query": "Show a person in a blue top standing on a wooden gym floor.",
+        "split": [
+          "a person",
+          "a red top standing on a wooden gym floor"
+        ],
+        "decoys": [
+          "a suitcase in a red top standing on a wooden gym floor",
+          "a trolley in a red top standing on a wooden gym floor",
+          "nothing in a red top standing on a wooden gym floor"
+        ],
+        "subject_lineup_margin": 0.02023521065711975,
+        "deletion_diff": 0.004602491855621338,
+        "context_margin": 0.05973851680755615,
+        "weakest_fact": 0.004602491855621338,
+        "veto_threshold": -0.019,
+        "vetoed": false,
+        "unverified": [],
+        "rejection_score": 0.5986,
+        "threshold": -1.233,
+        "accepted": true
+      },
+      "top5": [
+        {
+          "video_id": "V3",
+          "time_s": 8.0,
+          "score": 2.3664,
+          "winning_kind": "motion",
+          "box": [
+            0.1766,
+            0.3843,
+            0.5229,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V3",
+          "time_s": 5.0,
+          "score": 2.147,
+          "winning_kind": "motion",
+          "box": [
+            0.1802,
+            0.3843,
+            0.5266,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V3",
+          "time_s": 0.5,
+          "score": 2.1184,
+          "winning_kind": "motion",
+          "box": [
+            0.175,
+            0.3843,
+            0.5214,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V3",
+          "time_s": 10.5,
+          "score": 2.0885,
+          "winning_kind": "grid",
+          "box": [
+            0.3255,
+            0.3796,
+            0.6745,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V3",
+          "time_s": 55.0,
+          "score": 2.0497,
+          "winning_kind": "motion",
+          "box": [
+            0.1792,
+            0.3843,
+            0.5255,
+            1.0
+          ]
+        }
+      ],
+      "temporal": null
+    },
+    {
+      "id": "F10",
+      "video_id": "V1",
+      "time_s": 25.5,
+      "score": 2.1279,
+      "score_raw_full_query": 2.2527,
+      "margin_to_separated_runner_up": 0.0375,
+      "winning_view": {
+        "kind": "motion",
+        "box": [
+          0.7323,
+          0.0,
+          0.9531,
+          0.3926
+        ]
+      },
+      "raw_cosine_winning_view": 0.3254,
+      "transition": null,
+      "rejection": {
+        "features": {
+          "raw_cosine": 0.3254,
+          "contrast_diff": 0.0012,
+          "empty_scene_diff": 0.0218,
+          "blur_drop": 0.0274,
+          "empty_drop": -0.0265,
+          "margin": 0.0375,
+          "peak_above_median": 0.9731,
+          "duration_frac": 0.2333,
+          "joint_z": 1.4025,
+          "split_contrast_diff": 0.0037
+        },
+        "swapped_query": "Find a small sign on a slim white pole in a waiting room.",
+        "split": [
+          "a small sign",
+          "a slim black pole in a waiting room"
+        ],
+        "decoys": [
+          "a suitcase on a slim black pole in a waiting room",
+          "a trolley on a slim black pole in a waiting room",
+          "a person on a slim black pole in a waiting room",
+          "nothing on a slim black pole in a waiting room"
+        ],
+        "subject_lineup_margin": 0.0010129809379577637,
+        "deletion_diff": 0.0011792778968811035,
+        "context_margin": 0.046595633029937744,
+        "weakest_fact": 0.0010129809379577637,
+        "veto_threshold": -0.019,
+        "vetoed": false,
+        "unverified": [],
+        "rejection_score": -1.8244,
+        "threshold": -1.233,
+        "accepted": false
+      },
+      "top5": [
+        {
+          "video_id": "V1",
+          "time_s": 25.5,
+          "score": 2.1279,
+          "winning_kind": "motion",
+          "box": [
+            0.7323,
+            0.0,
+            0.9531,
+            0.3926
+          ]
+        },
+        {
+          "video_id": "V1",
+          "time_s": 40.0,
+          "score": 2.0904,
+          "winning_kind": "grid",
+          "box": [
+            0.0,
+            0.0,
+            0.349,
+            0.6204
+          ]
+        },
+        {
+          "video_id": "V1",
+          "time_s": 28.5,
+          "score": 2.0636,
+          "winning_kind": "grid",
+          "box": [
+            0.0,
+            0.0,
+            0.349,
+            0.6204
+          ]
+        },
+        {
+          "video_id": "V1",
+          "time_s": 46.0,
+          "score": 1.9971,
+          "winning_kind": "motion",
+          "box": [
+            0.7438,
+            0.0,
+            0.9234,
+            0.3194
+          ]
+        },
+        {
+          "video_id": "V1",
+          "time_s": 51.0,
+          "score": 1.9752,
+          "winning_kind": "motion",
+          "box": [
+            0.7333,
+            0.0,
+            0.949,
+            0.3833
+          ]
+        }
+      ],
+      "temporal": null
+    },
+    {
+      "id": "F11",
+      "video_id": "V2",
+      "time_s": 20.0,
+      "score": 2.4299,
+      "score_raw_full_query": 2.464,
+      "margin_to_separated_runner_up": 0.2443,
+      "winning_view": {
+        "kind": "grid",
+        "box": [
+          0.651,
+          0.0,
+          1.0,
+          0.6204
+        ]
+      },
+      "raw_cosine_winning_view": 0.3033,
+      "transition": null,
+      "rejection": {
+        "features": {
+          "raw_cosine": 0.3033,
+          "contrast_diff": -0.0188,
+          "empty_scene_diff": 0.0546,
+          "blur_drop": 0.046,
+          "empty_drop": 0.0075,
+          "margin": 0.2443,
+          "peak_above_median": 1.5643,
+          "duration_frac": 0.2375,
+          "joint_z": 2.1009,
+          "split_contrast_diff": -0.0233
+        },
+        "swapped_query": "Find a dull white school truck driving past parked cars.",
+        "split": [
+          "a bright yellow school bus driving",
+          "parked cars"
+        ],
+        "decoys": [
+          "a suitcase past parked cars",
+          "a trolley past parked cars",
+          "a person past parked cars",
+          "nothing past parked cars"
+        ],
+        "subject_lineup_margin": 0.039896607398986816,
+        "deletion_diff": 0.04788017272949219,
+        "context_margin": 0.04649516940116882,
+        "weakest_fact": 0.039896607398986816,
+        "veto_threshold": -0.019,
+        "vetoed": false,
+        "unverified": [],
+        "rejection_score": -3.051,
+        "threshold": -1.233,
+        "accepted": false
+      },
+      "top5": [
+        {
+          "video_id": "V2",
+          "time_s": 20.0,
+          "score": 2.4299,
+          "winning_kind": "grid",
+          "box": [
+            0.651,
+            0.0,
+            1.0,
+            0.6204
+          ]
+        },
+        {
+          "video_id": "V2",
+          "time_s": 59.5,
+          "score": 2.1856,
+          "winning_kind": "grid",
+          "box": [
+            0.651,
+            0.0,
+            1.0,
+            0.6204
+          ]
+        },
+        {
+          "video_id": "V2",
+          "time_s": 5.5,
+          "score": 2.1795,
+          "winning_kind": "motion",
+          "box": [
+            0.5604,
+            0.0,
+            0.7562,
+            0.3481
+          ]
+        },
+        {
+          "video_id": "V2",
+          "time_s": 15.0,
+          "score": 2.0849,
+          "winning_kind": "full",
+          "box": [
+            0.0,
+            0.0,
+            1.0,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V2",
+          "time_s": 57.0,
+          "score": 2.0607,
+          "winning_kind": "grid",
+          "box": [
+            0.651,
+            0.0,
+            1.0,
+            0.6204
+          ]
+        }
+      ],
+      "temporal": null
+    },
+    {
+      "id": "F12",
+      "video_id": "V3",
+      "time_s": 50.0,
+      "score": 1.9136,
+      "score_raw_full_query": 1.9358,
+      "margin_to_separated_runner_up": 0.012,
+      "winning_view": {
+        "kind": "full",
+        "box": [
+          0.0,
+          0.0,
+          1.0,
+          1.0
+        ]
+      },
+      "raw_cosine_winning_view": 0.3226,
+      "transition": null,
+      "rejection": {
+        "features": {
+          "raw_cosine": 0.3226,
+          "contrast_diff": -0.01,
+          "empty_scene_diff": -0.0118,
+          "blur_drop": 0.0716,
+          "empty_drop": 0.0126,
+          "margin": 0.012,
+          "peak_above_median": 1.344,
+          "duration_frac": 0.2437,
+          "joint_z": 1.609,
+          "split_contrast_diff": -0.0016
+        },
+        "swapped_query": "Show a driver riding across the wooden floor of a gym.",
+        "split": [
+          "a cyclist riding",
+          "the wooden floor of a gym"
+        ],
+        "decoys": [
+          "a suitcase across the wooden floor of a gym",
+          "a trolley across the wooden floor of a gym",
+          "a person across the wooden floor of a gym",
+          "nothing across the wooden floor of a gym"
+        ],
+        "subject_lineup_margin": 0.009022414684295654,
+        "deletion_diff": 0.02666836977005005,
+        "context_margin": 0.0672692060470581,
+        "weakest_fact": 0.009022414684295654,
+        "veto_threshold": -0.019,
+        "vetoed": false,
+        "unverified": [
+          "action/order"
+        ],
+        "rejection_score": -2.08,
+        "threshold": -1.233,
+        "accepted": false
+      },
+      "top5": [
+        {
+          "video_id": "V3",
+          "time_s": 50.0,
+          "score": 1.9136,
+          "winning_kind": "full",
+          "box": [
+            0.0,
+            0.0,
+            1.0,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V3",
+          "time_s": 38.0,
+          "score": 1.9016,
+          "winning_kind": "motion",
+          "box": [
+            0.1906,
+            0.3843,
+            0.537,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V3",
+          "time_s": 45.0,
+          "score": 1.882,
+          "winning_kind": "grid",
+          "box": [
+            0.0,
+            0.0,
+            0.349,
+            0.6204
+          ]
+        },
+        {
+          "video_id": "V3",
+          "time_s": 54.0,
+          "score": 1.8021,
+          "winning_kind": "grid",
+          "box": [
+            0.0,
+            0.0,
+            0.349,
+            0.6204
+          ]
+        },
+        {
+          "video_id": "V3",
+          "time_s": 1.5,
+          "score": 1.7304,
+          "winning_kind": "motion",
+          "box": [
+            0.5401,
+            0.475,
+            0.8354,
+            1.0
+          ]
+        }
+      ],
+      "temporal": null
+    },
+    {
+      "id": "F13",
+      "video_id": "V1",
+      "time_s": 25.0,
+      "score": 2.4203,
+      "score_raw_full_query": 2.489,
+      "margin_to_separated_runner_up": 0.1194,
+      "winning_view": {
+        "kind": "motion",
+        "box": [
+          0.1182,
+          0.0741,
+          0.4646,
+          0.6898
+        ]
+      },
+      "raw_cosine_winning_view": 0.328,
+      "transition": null,
+      "rejection": {
+        "features": {
+          "raw_cosine": 0.328,
+          "contrast_diff": 0.0252,
+          "empty_scene_diff": -0.0037,
+          "blur_drop": 0.0907,
+          "empty_drop": -0.008,
+          "margin": 0.1194,
+          "peak_above_median": 1.4329,
+          "duration_frac": 0.2313,
+          "joint_z": 1.0293,
+          "split_contrast_diff": 0.0072
+        },
+        "swapped_query": "Find a blue motorcycle parked beside a green table in a waiting room.",
+        "split": [
+          "a red bicycle parked",
+          "a pink bench in a waiting room"
+        ],
+        "decoys": [
+          "a suitcase beside a pink bench in a waiting room",
+          "a trolley beside a pink bench in a waiting room",
+          "a person beside a pink bench in a waiting room",
+          "nothing beside a pink bench in a waiting room"
+        ],
+        "subject_lineup_margin": 0.0003611147403717041,
+        "deletion_diff": -0.005615144968032837,
+        "context_margin": 0.05803516507148743,
+        "weakest_fact": -0.005615144968032837,
+        "veto_threshold": -0.019,
+        "vetoed": false,
+        "unverified": [],
+        "rejection_score": 0.5999,
+        "threshold": -1.233,
+        "accepted": true
+      },
+      "top5": [
+        {
+          "video_id": "V1",
+          "time_s": 25.0,
+          "score": 2.4203,
+          "winning_kind": "motion",
+          "box": [
+            0.1182,
+            0.0741,
+            0.4646,
+            0.6898
+          ]
+        },
+        {
+          "video_id": "V1",
+          "time_s": 33.5,
+          "score": 2.3009,
+          "winning_kind": "grid",
+          "box": [
+            0.0,
+            0.0,
+            0.349,
+            0.6204
+          ]
+        },
+        {
+          "video_id": "V1",
+          "time_s": 27.5,
+          "score": 2.2992,
+          "winning_kind": "motion",
+          "box": [
+            0.1182,
+            0.0722,
+            0.4646,
+            0.688
+          ]
+        },
+        {
+          "video_id": "V1",
+          "time_s": 56.5,
+          "score": 2.1769,
+          "winning_kind": "motion",
+          "box": [
+            0.2578,
+            0.2278,
+            0.4432,
+            0.5574
+          ]
+        },
+        {
+          "video_id": "V1",
+          "time_s": 19.0,
+          "score": 2.1439,
+          "winning_kind": "grid",
+          "box": [
+            0.0,
+            0.0,
+            0.349,
+            0.6204
+          ]
+        }
+      ],
+      "temporal": null
+    },
+    {
+      "id": "F14",
+      "video_id": "V4",
+      "time_s": 12.0,
+      "score": 2.5777,
+      "score_raw_full_query": 2.6438,
+      "margin_to_separated_runner_up": 0.1327,
+      "winning_view": {
+        "kind": "grid",
+        "box": [
+          0.6536,
+          0.0,
+          1.0,
+          0.6203
+        ]
+      },
+      "raw_cosine_winning_view": 0.3333,
+      "transition": null,
+      "rejection": {
+        "features": {
+          "raw_cosine": 0.3333,
+          "contrast_diff": -0.0081,
+          "empty_scene_diff": 0.0033,
+          "blur_drop": 0.0727,
+          "empty_drop": -0.0091,
+          "margin": 0.1327,
+          "peak_above_median": 1.8105,
+          "duration_frac": 0.25,
+          "joint_z": 0.9499,
+          "split_contrast_diff": -0.0102
+        },
+        "swapped_query": "Find a person wearing a dull white motorcycle helmet in a locker hallway.",
+        "split": [
+          "a person wearing a bright yellow motorcycle helmet",
+          "a locker hallway"
+        ],
+        "decoys": [
+          "a suitcase in a locker hallway",
+          "a trolley in a locker hallway",
+          "nothing in a locker hallway"
+        ],
+        "subject_lineup_margin": -0.002119392156600952,
+        "deletion_diff": -0.00607714056968689,
+        "context_margin": 0.09980699419975281,
+        "weakest_fact": -0.00607714056968689,
+        "veto_threshold": -0.019,
+        "vetoed": false,
+        "unverified": [],
+        "rejection_score": -2.4781,
+        "threshold": -1.233,
+        "accepted": false
+      },
+      "top5": [
+        {
+          "video_id": "V4",
+          "time_s": 12.0,
+          "score": 2.5777,
+          "winning_kind": "grid",
+          "box": [
+            0.6536,
+            0.0,
+            1.0,
+            0.6203
+          ]
+        },
+        {
+          "video_id": "V4",
+          "time_s": 42.5,
+          "score": 2.4449,
+          "winning_kind": "grid",
+          "box": [
+            0.6536,
+            0.0,
+            1.0,
+            0.6203
+          ]
+        },
+        {
+          "video_id": "V4",
+          "time_s": 14.5,
+          "score": 2.4438,
+          "winning_kind": "grid",
+          "box": [
+            0.6536,
+            0.0,
+            1.0,
+            0.6203
+          ]
+        },
+        {
+          "video_id": "V4",
+          "time_s": 57.5,
+          "score": 2.4211,
+          "winning_kind": "grid",
+          "box": [
+            0.6536,
+            0.0,
+            1.0,
+            0.6203
+          ]
+        },
+        {
+          "video_id": "V4",
+          "time_s": 52.5,
+          "score": 2.4071,
+          "winning_kind": "grid",
+          "box": [
+            0.6536,
+            0.0,
+            1.0,
+            0.6203
+          ]
+        }
+      ],
+      "temporal": null
+    },
+    {
+      "id": "F15",
+      "video_id": "V2",
+      "time_s": 24.5,
+      "score": 2.3208,
+      "score_raw_full_query": 2.3973,
+      "margin_to_separated_runner_up": 0.0001,
+      "winning_view": {
+        "kind": "motion",
+        "box": [
+          0.0,
+          0.3296,
+          0.2672,
+          0.8046
+        ]
+      },
+      "raw_cosine_winning_view": 0.3175,
+      "transition": null,
+      "rejection": {
+        "features": {
+          "raw_cosine": 0.3175,
+          "contrast_diff": 0.0171,
+          "empty_scene_diff": 0.0028,
+          "blur_drop": 0.0144,
+          "empty_drop": -0.003,
+          "margin": 0.0001,
+          "peak_above_median": 2.0917,
+          "duration_frac": 0.25,
+          "joint_z": 1.807,
+          "split_contrast_diff": 0.0233
+        },
+        "swapped_query": "Show a small red fire hydrant on grass beside a parking lot.",
+        "split": [
+          "a small blue fire hydrant",
+          "grass beside a parking lot"
+        ],
+        "decoys": [
+          "a suitcase on grass beside a parking lot",
+          "a trolley on grass beside a parking lot",
+          "a person on grass beside a parking lot",
+          "nothing on grass beside a parking lot"
+        ],
+        "subject_lineup_margin": 0.003080904483795166,
+        "deletion_diff": 0.02958431839942932,
+        "context_margin": 0.051880449056625366,
+        "weakest_fact": 0.003080904483795166,
+        "veto_threshold": -0.019,
+        "vetoed": false,
+        "unverified": [],
+        "rejection_score": -1.3181,
+        "threshold": -1.233,
+        "accepted": false
+      },
+      "top5": [
+        {
+          "video_id": "V2",
+          "time_s": 24.5,
+          "score": 2.3208,
+          "winning_kind": "motion",
+          "box": [
+            0.0,
+            0.3296,
+            0.2672,
+            0.8046
+          ]
+        },
+        {
+          "video_id": "V2",
+          "time_s": 7.5,
+          "score": 2.3207,
+          "winning_kind": "motion",
+          "box": [
+            0.0,
+            0.3454,
+            0.2484,
+            0.787
+          ]
+        },
+        {
+          "video_id": "V2",
+          "time_s": 38.5,
+          "score": 2.2967,
+          "winning_kind": "motion",
+          "box": [
+            0.0,
+            0.3204,
+            0.2578,
+            0.7787
+          ]
+        },
+        {
+          "video_id": "V2",
+          "time_s": 4.0,
+          "score": 2.2937,
+          "winning_kind": "motion",
+          "box": [
+            0.0,
+            0.3481,
+            0.2484,
+            0.7898
+          ]
+        },
+        {
+          "video_id": "V2",
+          "time_s": 21.5,
+          "score": 2.2772,
+          "winning_kind": "grid",
+          "box": [
+            0.0,
+            0.0,
+            0.349,
+            0.6204
+          ]
+        }
+      ],
+      "temporal": null
+    },
+    {
+      "id": "F16",
+      "video_id": "V4",
+      "time_s": 4.5,
+      "score": 2.58,
+      "score_raw_full_query": 2.6968,
+      "margin_to_separated_runner_up": 0.1784,
+      "winning_view": {
+        "kind": "motion",
+        "box": [
+          0.4458,
+          0.5951,
+          0.6021,
+          0.875
+        ]
+      },
+      "raw_cosine_winning_view": 0.336,
+      "transition": null,
+      "rejection": {
+        "features": {
+          "raw_cosine": 0.336,
+          "contrast_diff": -0.0148,
+          "empty_scene_diff": -0.0029,
+          "blur_drop": 0.0546,
+          "empty_drop": -0.013,
+          "margin": 0.1784,
+          "peak_above_median": 1.3977,
+          "duration_frac": 0.1229,
+          "joint_z": 1.2221,
+          "split_contrast_diff": -0.0127
+        },
+        "swapped_query": "Find purple snack packets on a table near lockers.",
+        "split": [
+          "green snack packets",
+          "a table near lockers"
+        ],
+        "decoys": [
+          "a suitcase on a table near lockers",
+          "a trolley on a table near lockers",
+          "a person on a table near lockers",
+          "nothing on a table near lockers"
+        ],
+        "subject_lineup_margin": -0.017347902059555054,
+        "deletion_diff": 0.011099636554718018,
+        "context_margin": 0.09626848995685577,
+        "weakest_fact": -0.017347902059555054,
+        "veto_threshold": -0.019,
+        "vetoed": false,
+        "unverified": [],
+        "rejection_score": -1.9818,
+        "threshold": -1.233,
+        "accepted": false
+      },
+      "top5": [
+        {
+          "video_id": "V4",
+          "time_s": 4.5,
+          "score": 2.58,
+          "winning_kind": "motion",
+          "box": [
+            0.4458,
+            0.5951,
+            0.6021,
+            0.875
+          ]
+        },
+        {
+          "video_id": "V4",
+          "time_s": 58.0,
+          "score": 2.4015,
+          "winning_kind": "motion",
+          "box": [
+            0.4458,
+            0.5998,
+            0.6021,
+            0.8797
+          ]
+        },
+        {
+          "video_id": "V4",
+          "time_s": 0.0,
+          "score": 2.3928,
+          "winning_kind": "motion",
+          "box": [
+            0.4464,
+            0.5998,
+            0.6026,
+            0.8797
+          ]
+        },
+        {
+          "video_id": "V4",
+          "time_s": 7.0,
+          "score": 2.3896,
+          "winning_kind": "motion",
+          "box": [
+            0.4458,
+            0.5998,
+            0.6021,
+            0.8797
+          ]
+        },
+        {
+          "video_id": "V4",
+          "time_s": 23.0,
+          "score": 2.2934,
+          "winning_kind": "motion",
+          "box": [
+            0.4458,
+            0.6026,
+            0.6021,
+            0.8825
+          ]
+        }
+      ],
+      "temporal": null
+    },
+    {
+      "id": "F17",
+      "video_id": "V1",
+      "time_s": 25.0,
+      "score": 1.4864,
+      "score_raw_full_query": 1.5001,
+      "margin_to_separated_runner_up": 0.0304,
+      "winning_view": {
+        "kind": "motion",
+        "box": [
+          0.1182,
+          0.0741,
+          0.4646,
+          0.6898
+        ]
+      },
+      "raw_cosine_winning_view": 0.3322,
+      "transition": null,
+      "rejection": {
+        "features": {
+          "raw_cosine": 0.3322,
+          "contrast_diff": 0.0429,
+          "empty_scene_diff": 0.0044,
+          "blur_drop": 0.0575,
+          "empty_drop": -0.0101,
+          "margin": 0.0304,
+          "peak_above_median": 0.7925,
+          "duration_frac": 0.1812,
+          "joint_z": 1.3439,
+          "split_contrast_diff": 0.0309
+        },
+        "swapped_query": "Show an elephant standing in an outdoor waiting area.",
+        "split": [
+          "an elephant standing",
+          "an indoor waiting area"
+        ],
+        "decoys": [
+          "a suitcase in an indoor waiting area",
+          "a trolley in an indoor waiting area",
+          "a person in an indoor waiting area",
+          "nothing in an indoor waiting area"
+        ],
+        "subject_lineup_margin": -0.010621607303619385,
+        "deletion_diff": 0.0051107704639434814,
+        "context_margin": 0.07968038320541382,
+        "weakest_fact": -0.010621607303619385,
+        "veto_threshold": -0.019,
+        "vetoed": false,
+        "unverified": [],
+        "rejection_score": 2.4095,
+        "threshold": -1.233,
+        "accepted": true
+      },
+      "top5": [
+        {
+          "video_id": "V1",
+          "time_s": 25.0,
+          "score": 1.4864,
+          "winning_kind": "motion",
+          "box": [
+            0.1182,
+            0.0741,
+            0.4646,
+            0.6898
+          ]
+        },
+        {
+          "video_id": "V1",
+          "time_s": 28.5,
+          "score": 1.4559,
+          "winning_kind": "grid",
+          "box": [
+            0.0,
+            0.0,
+            0.349,
+            0.6204
+          ]
+        },
+        {
+          "video_id": "V1",
+          "time_s": 39.0,
+          "score": 1.3811,
+          "winning_kind": "grid",
+          "box": [
+            0.0,
+            0.0,
+            0.349,
+            0.6204
+          ]
+        },
+        {
+          "video_id": "V1",
+          "time_s": 34.0,
+          "score": 1.3441,
+          "winning_kind": "grid",
+          "box": [
+            0.0,
+            0.0,
+            0.349,
+            0.6204
+          ]
+        },
+        {
+          "video_id": "V1",
+          "time_s": 18.5,
+          "score": 1.3123,
+          "winning_kind": "grid",
+          "box": [
+            0.0,
+            0.0,
+            0.349,
+            0.6204
+          ]
+        }
+      ],
+      "temporal": null
+    },
+    {
+      "id": "F18",
+      "video_id": "V3",
+      "time_s": 6.5,
+      "score": 1.8644,
+      "score_raw_full_query": 1.8674,
+      "margin_to_separated_runner_up": 0.037,
+      "winning_view": {
+        "kind": "grid",
+        "box": [
+          0.0,
+          0.0,
+          0.349,
+          0.6204
+        ]
+      },
+      "raw_cosine_winning_view": 0.3222,
+      "transition": null,
+      "rejection": {
+        "features": {
+          "raw_cosine": 0.3222,
+          "contrast_diff": 0.0,
+          "empty_scene_diff": -0.0153,
+          "blur_drop": 0.0569,
+          "empty_drop": -0.0032,
+          "margin": 0.037,
+          "peak_above_median": 1.1687,
+          "duration_frac": 0.25,
+          "joint_z": 0.0,
+          "split_contrast_diff": 0.0
+        },
+        "swapped_query": "Find a swimming pool inside a gym.",
+        "split": null,
+        "decoys": [],
+        "subject_lineup_margin": null,
+        "deletion_diff": null,
+        "context_margin": null,
+        "weakest_fact": null,
+        "veto_threshold": -0.019,
+        "vetoed": false,
+        "unverified": [],
+        "rejection_score": -2.3812,
+        "threshold": -1.233,
+        "accepted": false
+      },
+      "top5": [
+        {
+          "video_id": "V3",
+          "time_s": 6.5,
+          "score": 1.8644,
+          "winning_kind": "grid",
+          "box": [
+            0.0,
+            0.0,
+            0.349,
+            0.6204
+          ]
+        },
+        {
+          "video_id": "V3",
+          "time_s": 1.5,
+          "score": 1.8274,
+          "winning_kind": "grid",
+          "box": [
+            0.0,
+            0.0,
+            0.349,
+            0.6204
+          ]
+        },
+        {
+          "video_id": "V3",
+          "time_s": 39.5,
+          "score": 1.7796,
+          "winning_kind": "motion",
+          "box": [
+            0.6969,
+            0.0,
+            0.8693,
+            0.3065
+          ]
+        },
+        {
+          "video_id": "V3",
+          "time_s": 35.0,
+          "score": 1.7578,
+          "winning_kind": "grid",
+          "box": [
+            0.0,
+            0.0,
+            0.349,
+            0.6204
+          ]
+        },
+        {
+          "video_id": "V3",
+          "time_s": 24.5,
+          "score": 1.7452,
+          "winning_kind": "grid",
+          "box": [
+            0.0,
+            0.0,
+            0.349,
+            0.6204
+          ]
+        }
+      ],
+      "temporal": null
+    },
+    {
+      "id": "F19",
+      "video_id": "V2",
+      "time_s": 54.0,
+      "score": 2.2624,
+      "score_raw_full_query": 2.3678,
+      "margin_to_separated_runner_up": 0.1266,
+      "winning_view": {
+        "kind": "motion",
+        "box": [
+          0.0,
+          0.2898,
+          0.2677,
+          0.7657
+        ]
+      },
+      "raw_cosine_winning_view": 0.3574,
+      "transition": null,
+      "rejection": {
+        "features": {
+          "raw_cosine": 0.3574,
+          "contrast_diff": 0.0,
+          "empty_scene_diff": 0.0238,
+          "blur_drop": 0.0094,
+          "empty_drop": -0.0169,
+          "margin": 0.1266,
+          "peak_above_median": 2.1669,
+          "duration_frac": 0.25,
+          "joint_z": 2.3462,
+          "split_contrast_diff": 0.0
+        },
+        "swapped_query": "Show an airplane parked in a parking lot.",
+        "split": [
+          "an airplane parked",
+          "a parking lot"
+        ],
+        "decoys": [
+          "a suitcase in a parking lot",
+          "a trolley in a parking lot",
+          "a person in a parking lot",
+          "nothing in a parking lot"
+        ],
+        "subject_lineup_margin": 0.02383151650428772,
+        "deletion_diff": 0.050512611865997314,
+        "context_margin": 0.06884258985519409,
+        "weakest_fact": 0.02383151650428772,
+        "veto_threshold": -0.019,
+        "vetoed": false,
+        "unverified": [],
+        "rejection_score": -2.2832,
+        "threshold": -1.233,
+        "accepted": false
+      },
+      "top5": [
+        {
+          "video_id": "V2",
+          "time_s": 54.0,
+          "score": 2.2624,
+          "winning_kind": "motion",
+          "box": [
+            0.0,
+            0.2898,
+            0.2677,
+            0.7657
+          ]
+        },
+        {
+          "video_id": "V2",
+          "time_s": 50.5,
+          "score": 2.1358,
+          "winning_kind": "motion",
+          "box": [
+            0.0,
+            0.2963,
+            0.2677,
+            0.7722
+          ]
+        },
+        {
+          "video_id": "V2",
+          "time_s": 59.5,
+          "score": 2.0644,
+          "winning_kind": "motion",
+          "box": [
+            0.7745,
+            0.2472,
+            1.0,
+            0.6481
+          ]
+        },
+        {
+          "video_id": "V2",
+          "time_s": 16.0,
+          "score": 2.0471,
+          "winning_kind": "full",
+          "box": [
+            0.0,
+            0.0,
+            1.0,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V2",
+          "time_s": 18.5,
+          "score": 2.0405,
+          "winning_kind": "full",
+          "box": [
+            0.0,
+            0.0,
+            1.0,
+            1.0
+          ]
+        }
+      ],
+      "temporal": null
+    },
+    {
+      "id": "F20",
+      "video_id": "V1",
+      "time_s": 25.5,
+      "score": 2.1154,
+      "score_raw_full_query": 2.1723,
+      "margin_to_separated_runner_up": 0.0654,
+      "winning_view": {
+        "kind": "motion",
+        "box": [
+          0.1182,
+          0.0731,
+          0.4646,
+          0.6889
+        ]
+      },
+      "raw_cosine_winning_view": 0.3264,
+      "transition": null,
+      "rejection": {
+        "features": {
+          "raw_cosine": 0.3264,
+          "contrast_diff": 0.0122,
+          "empty_scene_diff": 0.028,
+          "blur_drop": 0.1096,
+          "empty_drop": -0.0035,
+          "margin": 0.0654,
+          "peak_above_median": 1.1781,
+          "duration_frac": 0.2333,
+          "joint_z": 1.57,
+          "split_contrast_diff": 0.0198
+        },
+        "swapped_query": "Find a dog sitting on a green table in a waiting room.",
+        "split": [
+          "a dog sitting",
+          "a pink bench in a waiting room"
+        ],
+        "decoys": [
+          "a suitcase on a pink bench in a waiting room",
+          "a trolley on a pink bench in a waiting room",
+          "a person on a pink bench in a waiting room",
+          "nothing on a pink bench in a waiting room"
+        ],
+        "subject_lineup_margin": -0.009758830070495605,
+        "deletion_diff": 0.015157580375671387,
+        "context_margin": 0.06183129549026489,
+        "weakest_fact": -0.009758830070495605,
+        "veto_threshold": -0.019,
+        "vetoed": false,
+        "unverified": [],
+        "rejection_score": 0.7335,
+        "threshold": -1.233,
+        "accepted": true
+      },
+      "top5": [
+        {
+          "video_id": "V1",
+          "time_s": 25.5,
+          "score": 2.1154,
+          "winning_kind": "motion",
+          "box": [
+            0.1182,
+            0.0731,
+            0.4646,
+            0.6889
+          ]
+        },
+        {
+          "video_id": "V1",
+          "time_s": 34.5,
+          "score": 2.05,
+          "winning_kind": "motion",
+          "box": [
+            0.1094,
+            0.0722,
+            0.4557,
+            0.688
+          ]
+        },
+        {
+          "video_id": "V1",
+          "time_s": 28.0,
+          "score": 2.0017,
+          "winning_kind": "motion",
+          "box": [
+            0.1245,
+            0.0722,
+            0.4708,
+            0.688
+          ]
+        },
+        {
+          "video_id": "V1",
+          "time_s": 45.0,
+          "score": 1.995,
+          "winning_kind": "grid",
+          "box": [
+            0.0,
+            0.3796,
+            0.349,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V1",
+          "time_s": 0.0,
+          "score": 1.9688,
+          "winning_kind": "grid",
+          "box": [
+            0.0,
+            0.0,
+            0.349,
+            0.6204
+          ]
+        }
+      ],
+      "temporal": null
+    }
+  ]
+}

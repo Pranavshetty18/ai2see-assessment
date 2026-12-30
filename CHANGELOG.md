@@ -85,3 +85,15 @@
   reuse; profile in experiments/profile_split.*. Tests 17/17.
 - README/NOTES contradictions fixed (default, score meaning, test count);
   box caveats Q04/Q10/Q11 added; Q11 "right person" claim withdrawn.
+
+## Stage 3 -- negative queries (30 Dec 2026)
+- queries_all20.json (Q01-Q20); baseline saved experiments/stage3_baseline/.
+- --rejection-mode auto: contrast/erase/joint-evidence rejection,
+  NOT_FOUND answers, per-pick features in metrics.json, red-marked
+  rejected candidates on contact sheet. Calibrated on Q01-Q13 +
+  synthetic swaps only; Q14-Q20 held out. Tests 19/19.
+
+- Stage 3 refinement: keep-genuine threshold + LOO trade-off curve,
+  subject deletion, decoy line-up, weakest-fact veto, +-1s
+  neighbouring-view evidence, UNVERIFIED action facts, fresh-query
+  evaluation run once (8/10 genuine, 7/10 absent).
