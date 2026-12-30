@@ -68,7 +68,7 @@ centre 50.324 s, letterbox 45.982 s (experiments/indexing_median.json) —
 letterbox was faster in these runs, but both feed CLIP 224×224, so no
 smaller-input explanation is claimed.
 Centre mode reproduces original answers exactly (regression check).
-Tests 10/10 via requirements-dev.txt + pytest.
+Tests: see Stage 2 refinement (17/17).
 
 ## Second-review corrections (same day)
 - Q05 crop story retracted: pedestrian at t=51.0 s is ~51% across the
@@ -81,7 +81,7 @@ Tests 10/10 via requirements-dev.txt + pytest.
   not retuned.
 - Install: torch pin is plain `torch==2.16.0` (a `+cpu` suffix is not on
   default PyPI). pytest pinned in `requirements-dev.txt`; documented test
-  command verified 10/10.
+  command verified (17/17 after Stage 2 refinement).
 - Model load: `snapshot_download` of the pinned revision (8 files), then
   `local_files_only=True, use_safetensors=False`; Xet transfer disabled
   (failed through a proxy in testing). Cached-snapshot load + embed exits
@@ -100,3 +100,66 @@ Tests 10/10 via requirements-dev.txt + pytest.
 - First online run hung on exit in HF safetensors auto-conversion thread
   after printing complete output; superseded by the explicit local
   snapshot load above.
+
+## Stage 2 (30 Dec 2026): V3 gym, V4 locker corridor, Q06-Q13
+- Videos by frames: ea/...=V3 basketball gym, 9c/...=V4 locker corridor,
+  both 60s. Copied to videos/V3.mp4, V4.mp4 (git-ignored).
+- Frozen letterbox baseline first (experiments/stage2_baseline/):
+  Q01-Q05 unchanged; Q06-Q10 correct; Q11 V1 4.5 WRONG, Q12 V3 6.5
+  WRONG (centre court), Q13 V1 36.5 WRONG. 10/13. Indexing 94.5s, 7.35MB.
+- Miss cause: Q11/Q13 people ~100-150px tall; letterbox details <1 CLIP
+  patch; V1 scene similarity wins. Prediction recorded in README.
+- Zoom: full + 2x3 grid (670px tiles) + <=4 motion crops (colour
+  absdiff vs median background; grey diff missed red-on-grey in tests,
+  hence colour). 5,261 views, indexing 822.7s (embed 730s), index
+  17.1MB, warm search ~1.53s/13q median.
+- Fusion measured: fixed w=0.55 kept Q11/Q13 wrong; w=0.90 broke Q05;
+  MAD z inflated Q07 to 6.4. Final: mean/std z per kind, query-adaptive
+  w (0.90 colour/attribute detail, 0.55 scene/large). Heuristic tuned
+  on these queries; may not generalise.
+- Result 11/13 + Q11/Q13 partial (right person/video, wrong action
+  moment: bending ~28-34s vs pick 57.5s; getting up ~10-12s vs 51s).
+  Global motion-change bonus tried offline, rejected (hijacked queries).
+- Winning box = view region, not object box; Q06/Q07 boxes miss object.
+- Tests 14/14 at that point. Baseline rerun for top-5: answers identical.
+- Box caveats (review): Q04 box has bench not person; Q10 box cuts the
+  person; Q11 box is chair+dark coat, "right person" unsupported; Q09/Q11
+  identical motion box = parked object vs median background, not motion.
+  Strict gain was 1 query (Q12) for 8.7x indexing; letterbox restored as
+  default, zoom/split are experiments.
+- Ablation (fixed weight, reused index): no fixed weight beats baseline
+  strict-correct (10); adaptive colour rule 11 -- fitted to tuning queries.
+- Erase test: empty-room paste drops cosine only 0.009-0.060 (Q13 -0.004);
+  blur drops 0.09-0.19. Scene texture carries the score.
+- Transition scoring (--transition-mode auto): Q11 57.5->V4 30.5,
+  Q13 51.0->V4 9.0, Q12 54.0->54.5, rest unchanged; reversed control
+  peaks V4 48.5. General verb table, no per-query tuning.
+- Split mode: changed-tile + motion-dedup embedding reuse; profile:
+  2 threads/batch32 fastest 63.5ms/view, PIL tile resize 6.7ms vs
+  cv2.INTER_AREA 3.7ms. Tests 17/17.
+- Split real run: 1,352 embedded/5,261 logical, 269.0s, 9.7MB, but
+  regressed (Q05 bus frame, Q10/Q12 wrong moments, Q11 partial). Stale
+  reused embeddings + duplicated-z distortion. Negative result; not used
+  for submitted answers (zoom + transition auto, 13/13 tuning queries).
+- Grok review (30 Dec 2026, external review of Stage 2 pack): solid =
+  honest measurement (frozen baseline, ablation, erase test, split
+  regression), fusion > crops (no fixed weight beats 10/13 strict;
+  adaptive colour rule buys the extra query, fitted to these 13),
+  transition scoring as cleanest Stage 2 contribution, split as
+  documented negative result, letterbox correctly remaining default.
+  Weak, prioritised: (1) scene texture dominates score (erase drops
+  only 0.009-0.060) -> negative queries will fail, highest Stage 3
+  priority; (2) action timing patched for a handful of verbs only,
+  no motion model -> Stage 4 wall on walking-left / after-gone /
+  overlapping events; (3) colour rule + verb table tuned on the 13,
+  re-measure on held-out queries; (4) box quality poor (Q06/Q07 miss,
+  Q10 cuts person, Q11 chair+coat) -- right video/moment, not right
+  evidence region; (5) margins tiny, FOUND uncalibrated.
+  Stage 3 direction: promote erase residual
+  cos(q,crop)-cos(q,empty-room paste) from median background into an
+  inspectable per-pick rejection feature, add explicit negative
+  queries, measure false-positive rate; no per-video/per-query
+  hard-coded thresholds. Stage 4 direction: extend transition curves
+  with order templates, region-aware "gone from foreground", cheap
+  centroid track on existing motion crops for direction; keep
+  temporal/transition modes explicit off-by-default switches.

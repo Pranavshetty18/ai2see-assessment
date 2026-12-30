@@ -3,67 +3,1111 @@
   "model_revision": "3d74acf9a28c67741b2f4f2ea7635f0aaf6f0268",
   "backend": "transformers-clip",
   "device": "cpu",
-  "preprocess": "letterbox",
-  "views_per_frame": 1,
+  "preprocess": "zoom",
+  "views_per_frame": 10.96,
+  "views_total": 5261,
+  "views_by_kind": {
+    "full": 480,
+    "grid": 2880,
+    "motion": 1901
+  },
   "smoothing": true,
   "temporal_mode": "off",
-  "frames_processed": 240,
-  "index_bytes": 3925557,
-  "embeddings_file_bytes": 457790,
-  "thumbnails_bytes": 3443930,
-  "indexing_time_s": 46.042,
-  "warm_query_latency_s_for_all_queries": 0.3953,
+  "transition_mode": "auto",
+  "fusion_weight": null,
+  "frames_processed": 480,
+  "index_bytes": 17095988,
+  "embeddings_file_bytes": 10026094,
+  "thumbnails_bytes": 6390415,
+  "indexing_time_s": 822.677,
+  "warm_query_latency_s_for_all_queries": 2.998,
   "warm_query_latency_runs_s": [
-    0.399,
-    0.3934,
-    0.3953
+    2.998,
+    2.7049,
+    3.2166
   ],
   "warm_query_latency_statistic": "median of 3 warm runs",
-  "queries": 5,
+  "queries": 13,
   "picks": [
     {
       "id": "Q01",
       "video_id": "V1",
-      "time_s": 46.5,
-      "score": 0.309,
-      "score_raw_full_query": 0.3119,
-      "margin_to_separated_runner_up": 0.0022,
+      "time_s": 25.0,
+      "score": 1.5075,
+      "score_raw_full_query": 1.5982,
+      "margin_to_separated_runner_up": 0.1678,
+      "winning_view": {
+        "kind": "motion",
+        "box": [
+          0.1182,
+          0.0741,
+          0.4646,
+          0.6898
+        ]
+      },
+      "raw_cosine_winning_view": 0.3487,
+      "transition": null,
+      "top5": [
+        {
+          "video_id": "V1",
+          "time_s": 25.0,
+          "score": 1.5075,
+          "winning_kind": "motion",
+          "box": [
+            0.1182,
+            0.0741,
+            0.4646,
+            0.6898
+          ]
+        },
+        {
+          "video_id": "V1",
+          "time_s": 27.5,
+          "score": 1.3397,
+          "winning_kind": "motion",
+          "box": [
+            0.1182,
+            0.0722,
+            0.4646,
+            0.688
+          ]
+        },
+        {
+          "video_id": "V1",
+          "time_s": 46.5,
+          "score": 1.2848,
+          "winning_kind": "motion",
+          "box": [
+            0.1406,
+            0.0722,
+            0.487,
+            0.688
+          ]
+        },
+        {
+          "video_id": "V1",
+          "time_s": 44.0,
+          "score": 1.2689,
+          "winning_kind": "motion",
+          "box": [
+            0.249,
+            0.0,
+            0.5953,
+            0.6157
+          ]
+        },
+        {
+          "video_id": "V1",
+          "time_s": 59.0,
+          "score": 1.2559,
+          "winning_kind": "motion",
+          "box": [
+            0.1469,
+            0.0713,
+            0.4932,
+            0.687
+          ]
+        }
+      ],
       "temporal": null
     },
     {
       "id": "Q02",
       "video_id": "V2",
       "time_s": 19.0,
-      "score": 0.3611,
-      "score_raw_full_query": 0.3652,
-      "margin_to_separated_runner_up": 0.0123,
+      "score": 3.3202,
+      "score_raw_full_query": 3.3676,
+      "margin_to_separated_runner_up": 0.052,
+      "winning_view": {
+        "kind": "grid",
+        "box": [
+          0.3255,
+          0.3796,
+          0.6745,
+          1.0
+        ]
+      },
+      "raw_cosine_winning_view": 0.3346,
+      "transition": null,
+      "top5": [
+        {
+          "video_id": "V2",
+          "time_s": 19.0,
+          "score": 3.3202,
+          "winning_kind": "grid",
+          "box": [
+            0.3255,
+            0.3796,
+            0.6745,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V2",
+          "time_s": 16.5,
+          "score": 3.2682,
+          "winning_kind": "grid",
+          "box": [
+            0.0,
+            0.3796,
+            0.349,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V2",
+          "time_s": 21.5,
+          "score": 2.8529,
+          "winning_kind": "grid",
+          "box": [
+            0.651,
+            0.0,
+            1.0,
+            0.6204
+          ]
+        },
+        {
+          "video_id": "V2",
+          "time_s": 14.0,
+          "score": 2.5355,
+          "winning_kind": "grid",
+          "box": [
+            0.0,
+            0.3796,
+            0.349,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V2",
+          "time_s": 57.5,
+          "score": 2.4613,
+          "winning_kind": "grid",
+          "box": [
+            0.651,
+            0.0,
+            1.0,
+            0.6204
+          ]
+        }
+      ],
       "temporal": null
     },
     {
       "id": "Q03",
       "video_id": "V2",
       "time_s": 31.0,
-      "score": 0.3032,
-      "score_raw_full_query": 0.3036,
-      "margin_to_separated_runner_up": 0.0004,
+      "score": 3.2496,
+      "score_raw_full_query": 3.3303,
+      "margin_to_separated_runner_up": 0.1655,
+      "winning_view": {
+        "kind": "motion",
+        "box": [
+          0.0,
+          0.3556,
+          0.3026,
+          0.8935
+        ]
+      },
+      "raw_cosine_winning_view": 0.3643,
+      "transition": null,
+      "top5": [
+        {
+          "video_id": "V2",
+          "time_s": 31.0,
+          "score": 3.2496,
+          "winning_kind": "motion",
+          "box": [
+            0.0,
+            0.3556,
+            0.3026,
+            0.8935
+          ]
+        },
+        {
+          "video_id": "V2",
+          "time_s": 33.5,
+          "score": 3.0841,
+          "winning_kind": "grid",
+          "box": [
+            0.3255,
+            0.3796,
+            0.6745,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V2",
+          "time_s": 38.0,
+          "score": 2.4753,
+          "winning_kind": "grid",
+          "box": [
+            0.651,
+            0.3796,
+            1.0,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V2",
+          "time_s": 51.5,
+          "score": 2.4567,
+          "winning_kind": "full",
+          "box": [
+            0.0,
+            0.0,
+            1.0,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V2",
+          "time_s": 28.5,
+          "score": 2.3193,
+          "winning_kind": "grid",
+          "box": [
+            0.0,
+            0.3796,
+            0.349,
+            1.0
+          ]
+        }
+      ],
       "temporal": null
     },
     {
       "id": "Q04",
       "video_id": "V1",
-      "time_s": 10.0,
-      "score": 0.2339,
-      "score_raw_full_query": 0.2335,
-      "margin_to_separated_runner_up": 0.0015,
+      "time_s": 25.0,
+      "score": 2.624,
+      "score_raw_full_query": 2.6879,
+      "margin_to_separated_runner_up": 0.1112,
+      "winning_view": {
+        "kind": "motion",
+        "box": [
+          0.1182,
+          0.0741,
+          0.4646,
+          0.6898
+        ]
+      },
+      "raw_cosine_winning_view": 0.3212,
+      "transition": null,
+      "top5": [
+        {
+          "video_id": "V1",
+          "time_s": 25.0,
+          "score": 2.624,
+          "winning_kind": "motion",
+          "box": [
+            0.1182,
+            0.0741,
+            0.4646,
+            0.6898
+          ]
+        },
+        {
+          "video_id": "V1",
+          "time_s": 28.5,
+          "score": 2.5129,
+          "winning_kind": "grid",
+          "box": [
+            0.0,
+            0.0,
+            0.349,
+            0.6204
+          ]
+        },
+        {
+          "video_id": "V1",
+          "time_s": 20.5,
+          "score": 2.4181,
+          "winning_kind": "grid",
+          "box": [
+            0.0,
+            0.0,
+            0.349,
+            0.6204
+          ]
+        },
+        {
+          "video_id": "V1",
+          "time_s": 33.5,
+          "score": 2.3758,
+          "winning_kind": "grid",
+          "box": [
+            0.0,
+            0.0,
+            0.349,
+            0.6204
+          ]
+        },
+        {
+          "video_id": "V1",
+          "time_s": 39.5,
+          "score": 2.3436,
+          "winning_kind": "grid",
+          "box": [
+            0.0,
+            0.0,
+            0.349,
+            0.6204
+          ]
+        }
+      ],
       "temporal": null
     },
     {
       "id": "Q05",
       "video_id": "V2",
-      "time_s": 51.0,
-      "score": 0.2842,
-      "score_raw_full_query": 0.2831,
-      "margin_to_separated_runner_up": 0.0005,
+      "time_s": 51.5,
+      "score": 2.8494,
+      "score_raw_full_query": 2.9208,
+      "margin_to_separated_runner_up": 0.1344,
+      "winning_view": {
+        "kind": "grid",
+        "box": [
+          0.3255,
+          0.3796,
+          0.6745,
+          1.0
+        ]
+      },
+      "raw_cosine_winning_view": 0.2773,
+      "transition": null,
+      "top5": [
+        {
+          "video_id": "V2",
+          "time_s": 51.5,
+          "score": 2.8494,
+          "winning_kind": "grid",
+          "box": [
+            0.3255,
+            0.3796,
+            0.6745,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V2",
+          "time_s": 21.0,
+          "score": 2.715,
+          "winning_kind": "grid",
+          "box": [
+            0.651,
+            0.0,
+            1.0,
+            0.6204
+          ]
+        },
+        {
+          "video_id": "V2",
+          "time_s": 18.5,
+          "score": 2.5991,
+          "winning_kind": "full",
+          "box": [
+            0.0,
+            0.0,
+            1.0,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V2",
+          "time_s": 33.0,
+          "score": 2.3816,
+          "winning_kind": "motion",
+          "box": [
+            0.2729,
+            0.5046,
+            0.4359,
+            0.7944
+          ]
+        },
+        {
+          "video_id": "V2",
+          "time_s": 49.0,
+          "score": 2.2103,
+          "winning_kind": "full",
+          "box": [
+            0.0,
+            0.0,
+            1.0,
+            1.0
+          ]
+        }
+      ],
+      "temporal": null
+    },
+    {
+      "id": "Q06",
+      "video_id": "V1",
+      "time_s": 27.0,
+      "score": 2.6195,
+      "score_raw_full_query": 2.6216,
+      "margin_to_separated_runner_up": 0.0879,
+      "winning_view": {
+        "kind": "grid",
+        "box": [
+          0.3255,
+          0.3796,
+          0.6745,
+          1.0
+        ]
+      },
+      "raw_cosine_winning_view": 0.3374,
+      "transition": null,
+      "top5": [
+        {
+          "video_id": "V1",
+          "time_s": 27.0,
+          "score": 2.6195,
+          "winning_kind": "grid",
+          "box": [
+            0.3255,
+            0.3796,
+            0.6745,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V1",
+          "time_s": 58.0,
+          "score": 2.5316,
+          "winning_kind": "grid",
+          "box": [
+            0.3255,
+            0.3796,
+            0.6745,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V1",
+          "time_s": 24.0,
+          "score": 2.5245,
+          "winning_kind": "grid",
+          "box": [
+            0.3255,
+            0.3796,
+            0.6745,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V1",
+          "time_s": 50.0,
+          "score": 2.5103,
+          "winning_kind": "grid",
+          "box": [
+            0.3255,
+            0.3796,
+            0.6745,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V1",
+          "time_s": 16.5,
+          "score": 2.4971,
+          "winning_kind": "grid",
+          "box": [
+            0.3255,
+            0.3796,
+            0.6745,
+            1.0
+          ]
+        }
+      ],
+      "temporal": null
+    },
+    {
+      "id": "Q07",
+      "video_id": "V2",
+      "time_s": 24.5,
+      "score": 2.3843,
+      "score_raw_full_query": 2.4439,
+      "margin_to_separated_runner_up": 0.0326,
+      "winning_view": {
+        "kind": "grid",
+        "box": [
+          0.651,
+          0.3796,
+          1.0,
+          1.0
+        ]
+      },
+      "raw_cosine_winning_view": 0.333,
+      "transition": null,
+      "top5": [
+        {
+          "video_id": "V2",
+          "time_s": 24.5,
+          "score": 2.3843,
+          "winning_kind": "grid",
+          "box": [
+            0.651,
+            0.3796,
+            1.0,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V2",
+          "time_s": 47.5,
+          "score": 2.3517,
+          "winning_kind": "grid",
+          "box": [
+            0.0,
+            0.0,
+            0.349,
+            0.6204
+          ]
+        },
+        {
+          "video_id": "V2",
+          "time_s": 59.5,
+          "score": 2.2567,
+          "winning_kind": "grid",
+          "box": [
+            0.651,
+            0.3796,
+            1.0,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V2",
+          "time_s": 27.0,
+          "score": 2.2516,
+          "winning_kind": "motion",
+          "box": [
+            0.0,
+            0.3157,
+            0.2464,
+            0.7537
+          ]
+        },
+        {
+          "video_id": "V2",
+          "time_s": 41.0,
+          "score": 2.2491,
+          "winning_kind": "grid",
+          "box": [
+            0.0,
+            0.0,
+            0.349,
+            0.6204
+          ]
+        }
+      ],
+      "temporal": null
+    },
+    {
+      "id": "Q08",
+      "video_id": "V3",
+      "time_s": 22.0,
+      "score": 2.8951,
+      "score_raw_full_query": 2.8514,
+      "margin_to_separated_runner_up": 0.0149,
+      "winning_view": {
+        "kind": "motion",
+        "box": [
+          0.1604,
+          0.4324,
+          0.4797,
+          1.0
+        ]
+      },
+      "raw_cosine_winning_view": 0.3436,
+      "transition": null,
+      "top5": [
+        {
+          "video_id": "V3",
+          "time_s": 22.0,
+          "score": 2.8951,
+          "winning_kind": "motion",
+          "box": [
+            0.1604,
+            0.4324,
+            0.4797,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V3",
+          "time_s": 19.0,
+          "score": 2.8802,
+          "winning_kind": "motion",
+          "box": [
+            0.1583,
+            0.4056,
+            0.4927,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V3",
+          "time_s": 13.5,
+          "score": 2.7115,
+          "winning_kind": "motion",
+          "box": [
+            0.1604,
+            0.4407,
+            0.475,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V3",
+          "time_s": 25.5,
+          "score": 2.6233,
+          "winning_kind": "motion",
+          "box": [
+            0.1677,
+            0.4769,
+            0.462,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V3",
+          "time_s": 6.5,
+          "score": 2.5501,
+          "winning_kind": "motion",
+          "box": [
+            0.1531,
+            0.3852,
+            0.499,
+            1.0
+          ]
+        }
+      ],
+      "temporal": null
+    },
+    {
+      "id": "Q09",
+      "video_id": "V4",
+      "time_s": 58.5,
+      "score": 3.0935,
+      "score_raw_full_query": 3.0555,
+      "margin_to_separated_runner_up": 0.0191,
+      "winning_view": {
+        "kind": "motion",
+        "box": [
+          0.4458,
+          0.5998,
+          0.6021,
+          0.8797
+        ]
+      },
+      "raw_cosine_winning_view": 0.3736,
+      "transition": null,
+      "top5": [
+        {
+          "video_id": "V4",
+          "time_s": 58.5,
+          "score": 3.0935,
+          "winning_kind": "motion",
+          "box": [
+            0.4458,
+            0.5998,
+            0.6021,
+            0.8797
+          ]
+        },
+        {
+          "video_id": "V4",
+          "time_s": 0.0,
+          "score": 3.0744,
+          "winning_kind": "motion",
+          "box": [
+            0.4464,
+            0.5998,
+            0.6026,
+            0.8797
+          ]
+        },
+        {
+          "video_id": "V4",
+          "time_s": 4.5,
+          "score": 3.0219,
+          "winning_kind": "motion",
+          "box": [
+            0.4458,
+            0.5951,
+            0.6021,
+            0.875
+          ]
+        },
+        {
+          "video_id": "V4",
+          "time_s": 16.0,
+          "score": 2.8481,
+          "winning_kind": "motion",
+          "box": [
+            0.449,
+            0.5998,
+            0.6052,
+            0.8797
+          ]
+        },
+        {
+          "video_id": "V4",
+          "time_s": 7.0,
+          "score": 2.7152,
+          "winning_kind": "motion",
+          "box": [
+            0.4458,
+            0.5998,
+            0.6021,
+            0.8797
+          ]
+        }
+      ],
+      "temporal": null
+    },
+    {
+      "id": "Q10",
+      "video_id": "V3",
+      "time_s": 7.5,
+      "score": 2.3338,
+      "score_raw_full_query": 2.4197,
+      "margin_to_separated_runner_up": 0.0112,
+      "winning_view": {
+        "kind": "motion",
+        "box": [
+          0.1766,
+          0.3843,
+          0.5229,
+          1.0
+        ]
+      },
+      "raw_cosine_winning_view": 0.3769,
+      "transition": null,
+      "top5": [
+        {
+          "video_id": "V3",
+          "time_s": 7.5,
+          "score": 2.3338,
+          "winning_kind": "motion",
+          "box": [
+            0.1766,
+            0.3843,
+            0.5229,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V3",
+          "time_s": 4.5,
+          "score": 2.3226,
+          "winning_kind": "motion",
+          "box": [
+            0.1786,
+            0.3843,
+            0.525,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V3",
+          "time_s": 1.0,
+          "score": 2.1983,
+          "winning_kind": "motion",
+          "box": [
+            0.1891,
+            0.3843,
+            0.5354,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V3",
+          "time_s": 55.0,
+          "score": 2.1953,
+          "winning_kind": "motion",
+          "box": [
+            0.1792,
+            0.3843,
+            0.5255,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V3",
+          "time_s": 10.0,
+          "score": 2.1663,
+          "winning_kind": "motion",
+          "box": [
+            0.1745,
+            0.4417,
+            0.4885,
+            1.0
+          ]
+        }
+      ],
+      "temporal": null
+    },
+    {
+      "id": "Q11",
+      "video_id": "V4",
+      "time_s": 30.5,
+      "score": 3.0055,
+      "score_raw_full_query": 1.6945,
+      "margin_to_separated_runner_up": 0.2506,
+      "winning_view": {
+        "kind": "motion",
+        "box": [
+          0.3776,
+          0.5765,
+          0.5339,
+          0.8563
+        ]
+      },
+      "raw_cosine_winning_view": 0.3334,
+      "transition": {
+        "before": "a person standing upright",
+        "after": "a person bending over",
+        "mode": "dip",
+        "delta_samples": 3
+      },
+      "top5": [
+        {
+          "video_id": "V4",
+          "time_s": 30.5,
+          "score": 3.0055,
+          "winning_kind": "motion",
+          "box": [
+            0.3776,
+            0.5765,
+            0.5339,
+            0.8563
+          ]
+        },
+        {
+          "video_id": "V4",
+          "time_s": 57.5,
+          "score": 2.7549,
+          "winning_kind": "motion",
+          "box": [
+            0.4458,
+            0.5998,
+            0.6021,
+            0.8797
+          ]
+        },
+        {
+          "video_id": "V4",
+          "time_s": 52.0,
+          "score": 2.4433,
+          "winning_kind": "motion",
+          "box": [
+            0.4458,
+            0.5961,
+            0.6021,
+            0.8759
+          ]
+        },
+        {
+          "video_id": "V1",
+          "time_s": 8.0,
+          "score": 2.2801,
+          "winning_kind": "grid",
+          "box": [
+            0.3255,
+            0.3796,
+            0.6745,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V1",
+          "time_s": 5.0,
+          "score": 2.249,
+          "winning_kind": "full",
+          "box": [
+            0.0,
+            0.0,
+            1.0,
+            1.0
+          ]
+        }
+      ],
+      "temporal": null
+    },
+    {
+      "id": "Q12",
+      "video_id": "V3",
+      "time_s": 54.5,
+      "score": 3.1163,
+      "score_raw_full_query": 2.4438,
+      "margin_to_separated_runner_up": 0.2464,
+      "winning_view": {
+        "kind": "grid",
+        "box": [
+          0.0,
+          0.3796,
+          0.349,
+          1.0
+        ]
+      },
+      "raw_cosine_winning_view": 0.3818,
+      "transition": {
+        "before": "a person with arms at their sides",
+        "after": "a person reaching out an arm",
+        "mode": "step",
+        "delta_samples": 3
+      },
+      "top5": [
+        {
+          "video_id": "V3",
+          "time_s": 54.5,
+          "score": 3.1163,
+          "winning_kind": "grid",
+          "box": [
+            0.0,
+            0.3796,
+            0.349,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V3",
+          "time_s": 48.5,
+          "score": 2.8699,
+          "winning_kind": "grid",
+          "box": [
+            0.0,
+            0.3796,
+            0.349,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V3",
+          "time_s": 23.0,
+          "score": 2.7672,
+          "winning_kind": "grid",
+          "box": [
+            0.0,
+            0.3796,
+            0.349,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V3",
+          "time_s": 39.5,
+          "score": 2.6265,
+          "winning_kind": "grid",
+          "box": [
+            0.0,
+            0.3796,
+            0.349,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V3",
+          "time_s": 32.0,
+          "score": 2.5164,
+          "winning_kind": "grid",
+          "box": [
+            0.0,
+            0.3796,
+            0.349,
+            1.0
+          ]
+        }
+      ],
+      "temporal": null
+    },
+    {
+      "id": "Q13",
+      "video_id": "V4",
+      "time_s": 9.0,
+      "score": 2.7439,
+      "score_raw_full_query": 2.284,
+      "margin_to_separated_runner_up": 0.548,
+      "winning_view": {
+        "kind": "motion",
+        "box": [
+          0.3214,
+          0.4291,
+          0.5557,
+          0.8489
+        ]
+      },
+      "raw_cosine_winning_view": 0.3713,
+      "transition": {
+        "before": "a person sitting on a chair",
+        "after": "a person standing up",
+        "mode": "step",
+        "delta_samples": 3
+      },
+      "top5": [
+        {
+          "video_id": "V4",
+          "time_s": 9.0,
+          "score": 2.7439,
+          "winning_kind": "motion",
+          "box": [
+            0.3214,
+            0.4291,
+            0.5557,
+            0.8489
+          ]
+        },
+        {
+          "video_id": "V4",
+          "time_s": 51.5,
+          "score": 2.1959,
+          "winning_kind": "grid",
+          "box": [
+            0.3271,
+            0.3797,
+            0.6734,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V3",
+          "time_s": 51.0,
+          "score": 2.1486,
+          "winning_kind": "grid",
+          "box": [
+            0.0,
+            0.3796,
+            0.349,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V1",
+          "time_s": 9.5,
+          "score": 1.9562,
+          "winning_kind": "grid",
+          "box": [
+            0.3255,
+            0.3796,
+            0.6745,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V4",
+          "time_s": 54.0,
+          "score": 1.9447,
+          "winning_kind": "grid",
+          "box": [
+            0.3271,
+            0.3797,
+            0.6734,
+            1.0
+          ]
+        }
+      ],
       "temporal": null
     }
   ]

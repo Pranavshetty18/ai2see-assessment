@@ -126,3 +126,107 @@ def test_contact_sheet_wraps_and_marks_known_miss(tmp_path):
     sheet = tmp_path / "sheet.jpg"
     main.make_contact_sheet(tmp_path / "index", picks, sheet, {"Q05"})
     assert sheet.exists() and sheet.stat().st_size > 0
+
+
+def test_grid_tiles_are_real_zoom_and_cover_corners():
+    boxes = main.grid_tile_boxes(1920, 1080)
+    assert len(boxes) == 6
+    assert all(b[2] - b[0] == b[3] - b[1] == 670 for b in boxes)  # square, < height
+    assert boxes[0][:2] == (0, 0)
+    assert boxes[-1][2:] == (1920, 1080)  # bottom-right corner covered
+    # A small object at the far left edge is inside some tile at zoom scale.
+    assert any(b[0] <= 60 < b[2] and b[1] <= 500 < b[3] for b in boxes)
+
+
+def test_motion_crop_finds_moving_blob_not_static_scene():
+    bg = np.full((540, 960), 100, np.uint8)
+    frame = Image.new("RGB", (960, 540), (100, 100, 100))
+    from PIL import ImageDraw as _D
+    _D.Draw(frame).rectangle([700, 300, 760, 430], fill=(220, 30, 30))
+    boxes = main.motion_crop_boxes(frame, bg)
+    assert boxes and any(b[0] <= 730 < b[2] and b[1] <= 365 < b[3]
+                         for b in boxes)
+    # Identical frame vs background: no motion crops (static objects are
+    # the grid tiles' job, not motion's).
+    assert main.motion_crop_boxes(Image.new("RGB", (960, 540),
+                                            (100, 100, 100)), bg) == []
+
+
+def test_fusion_zoom_view_can_outvote_scene_bias():
+    # Investigated Stage 2 failure (Q13): full-frame scene similarity
+    # picked the wrong video; the detail was only visible zoomed.
+    # Frame 0: best full-frame score, weak zoom. Frame 1: slightly weaker
+    # full frame, standout zoom view. Fused ranking must pick frame 1,
+    # while legacy max-cosine on full views alone picks frame 0.
+    views = ([{"frame_idx": i, "kind": "full", "box": [0, 0, 1, 1]}
+              for i in range(4)]
+             + [{"frame_idx": i, "kind": "grid", "box": [0, 0, .5, .5]}
+                for i in range(4)])
+    scores = np.array([[0.30, 0.28, 0.20, 0.19,   # full
+                        0.20, 0.34, 0.21, 0.20]])  # grid
+    fused, winning = main.fuse_view_scores(scores, views, 4)
+    assert int(np.argmax(fused[0])) == 1
+    assert views[int(winning[0][1])]["kind"] == "grid"
+    # Legacy single-kind behaviour is unchanged (exact max cosine).
+    legacy, _ = main.fuse_view_scores(scores[:, :4], views[:4], 4)
+    assert int(np.argmax(legacy[0])) == 0
+
+
+def test_zoom_index_roundtrip_variable_views(tmp_path):
+    backend = main.FallbackBackend()
+    frames = [{"video_id": "V1", "time_s": 0.0},
+              {"video_id": "V1", "time_s": 1.0}]
+    images = [Image.new("RGB", (64, 64), (255, 0, 0)),
+              Image.new("RGB", (64, 64), (0, 0, 255)),
+              Image.new("RGB", (64, 64), (255, 0, 0))]
+    views = [{"frame_idx": 0, "kind": "full", "box": [0, 0, 1, 1]},
+             {"frame_idx": 0, "kind": "grid", "box": [0, 0, .5, .5]},
+             {"frame_idx": 1, "kind": "full", "box": [0, 0, 1, 1]}]
+    main.save_index(tmp_path / "index", backend.embed_images(images),
+                    frames, images[:2],
+                    {"model": "x", "backend": backend.name, "device": "cpu",
+                     "frames_processed": 2, "preprocess": "zoom"},
+                    views=views)
+    answers, picks = main.search_index(
+        tmp_path / "index", [{"id": "Q", "text": "red bench"}], backend)
+    assert answers[0]["video_id"] == "V1"
+    assert picks[0]["winning_view"]["kind"] in ("full", "grid")
+    assert len(picks[0]["top5"]) >= 1
+
+
+def test_transition_curve_step_and_reverse_control():
+    # Sitting for 5 samples, then standing: step curve peaks at the change,
+    # and swapping before/after (the reversed-clip control) moves the peak.
+    before = np.array([1, 1, 1, 1, 1, 0, 0, 0, 0, 0], dtype=float)
+    after = 1 - before
+    vids = ["V"] * 10
+    curve = main.transition_curve(before, after, vids, delta=2, mode="step")
+    peak = np.max(curve[np.isfinite(curve)]); assert peak == 2.0 and curve[3] == peak
+    reversed_curve = main.transition_curve(after, before, vids, delta=2)
+    assert np.max(reversed_curve[np.isfinite(reversed_curve)]) < np.max(
+        curve[np.isfinite(curve)])
+    # Never crosses a video boundary.
+    curve2 = main.transition_curve(before, after, ["A"] * 5 + ["B"] * 5, delta=2)
+    assert not np.isfinite(curve2[4]) and not np.isfinite(curve2[5])
+    assert main.parse_action_transition("a person getting up from a chair")[2] == "step"
+    assert main.parse_action_transition("a person bending over a bag")[2] == "dip"
+    assert main.parse_action_transition("a red bus in a parking lot") is None
+
+
+def test_fusion_fixed_weight_and_kinds_ablation():
+    views = ([{"frame_idx": i, "kind": "full", "box": [0, 0, 1, 1]}
+              for i in range(4)]
+             + [{"frame_idx": i, "kind": "grid", "box": [0, 0, .5, .5]}
+                for i in range(4)])
+    scores = np.array([[0.30, 0.28, 0.20, 0.19, 0.20, 0.34, 0.21, 0.20]])
+    full_only, _ = main.fuse_view_scores(scores, views, 4, kinds_allowed={"full"})
+    assert int(np.argmax(full_only[0])) == 0
+    fixed, _ = main.fuse_view_scores(scores, views, 4, fixed_weight=0.9)
+    assert int(np.argmax(fixed[0])) == 1
+
+
+def test_split_views_match_zoom_views():
+    img = Image.new("RGB", (320, 180), (120, 120, 120))
+    assert [v["kind"] for v in main.preprocess_views(img, "split")] == \
+        [v["kind"] for v in main.preprocess_views(img, "zoom")]
+    assert main.DEFAULT_PREPROCESS == "letterbox"

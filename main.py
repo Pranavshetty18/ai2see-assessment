@@ -12,16 +12,21 @@ Frames are sampled at 2 fps and embedded with CLIP. Because the stock HF CLIP
 processor resizes the short side to 224 then *centre-crops*, a 16:9 frame
 loses ~44% of its width before embedding; ``--preprocess`` therefore offers
 ``centre`` (stock behaviour), ``letterbox`` (whole frame, padded to square)
-and ``tiles`` (3 overlapping square tiles, max score across tiles). The
-default was chosen by measuring all three on the Stage 1 queries (see
-README "Preprocessing comparison"). Embeddings are L2-normalised and saved
+and ``tiles`` (3 overlapping square tiles, max score across tiles).
+Stage 2 adds ``zoom`` (full + 2x3 grid + motion crops, per-kind z fusion)
+and ``split`` (same views, embeddings reused for unchanged tiles /
+duplicate motion crops). Letterbox remains the default: zoom gained one
+strict query for ~8.7x indexing time on its tuning queries. Embeddings are L2-normalised and saved
 (``index.npz`` + ``metadata.json`` + thumbnails + ``config.json`` with model
 revision, package versions, video SHA-256 and every preprocessing choice).
 A query is cleaned (leading "Find/Show" removed), embedded under three prompt
-templates whose embeddings are averaged, and scored by cosine similarity,
-lightly smoothed over neighbouring sampled frames of the same video
-(0.25/0.5/0.25; ``--no-smoothing`` disables). The reported ``score`` is that
-smoothed cosine (a ranking score, not a probability). ``status`` is always
+templates whose embeddings are averaged, and scored by cosine similarity
+(fused per-kind z in zoom/split modes; raw winning-view cosine is recorded
+in metrics.json), lightly smoothed over neighbouring sampled frames of
+the same video (0.25/0.5/0.25; ``--no-smoothing`` disables). The reported
+``score`` is a ranking score, not a probability.
+``--transition-mode auto`` adds a before/after pose-change curve for
+action verbs (getting up, bending); off by default. ``status`` is always
 ``FOUND`` in this baseline: no calibrated rejection threshold exists yet
 (a wrong pick can outscore a correct one), so Stage 3 must add one.
 
@@ -63,8 +68,21 @@ DEFAULT_MODEL = "openai/clip-vit-base-patch32"
 # Pinned HF revision of DEFAULT_MODEL used for the recorded Stage 1 run.
 DEFAULT_MODEL_REVISION = "3d74acf9a28c67741b2f4f2ea7635f0aaf6f0268"
 SMOOTHING_KERNEL = (0.25, 0.5, 0.25)
-PREPROCESS_MODES = ("centre", "letterbox", "tiles")
-DEFAULT_PREPROCESS = "letterbox"  # chosen by measurement; see README comparison
+PREPROCESS_MODES = ("centre", "letterbox", "tiles", "zoom", "split")
+# Default stays letterbox: zoom gained 1 strict query (Q12) for ~8.7x
+# indexing time on the tuning queries, which does not prove it on unseen
+# video. Zoom/split are switchable experiments until a cheaper split
+# index beats letterbox on queries it was not tuned on.
+DEFAULT_PREPROCESS = "letterbox"
+ZOOM_FULL_WEIGHT = 0.45   # scene/large/temporal queries
+ZOOM_VIEW_WEIGHT = 0.55
+DETAIL_ZOOM_WEIGHT = 0.90  # colour/attribute-detail queries: trust zoom
+# Colour/pattern words signal detail that letterboxing shrinks below a
+# CLIP patch (green shoes, orange packets); scene queries have none.
+DETAIL_CUES = {"red", "pink", "orange", "yellow", "green", "blue",
+               "purple", "brown", "black", "white", "silver", "gold",
+               "camouflage", "striped", "spotted", "plaid"}
+MAX_MOTION_CROPS = 4
 BACKEND_ALIASES = {"clip": "transformers-clip", "open-clip": "open-clip",
                    "fallback": "fallback-colour-histogram"}
 
@@ -103,36 +121,150 @@ def smooth_scores(scores: np.ndarray, video_ids: list[str]) -> np.ndarray:
     return out
 
 
-def preprocess_image(image: Image.Image, mode: str) -> list[Image.Image]:
-    """Return the view(s) of one frame to embed, per preprocessing mode.
+def grid_tile_boxes(w: int, h: int) -> list[tuple[int, int, int, int]]:
+    """2 rows x 3 cols of overlapping square tiles, side 62% of min(w, h).
 
-    centre:    the frame unchanged; the CLIP processor centre-crops it
-               (on 16:9 this discards ~44% of the width).
-    letterbox: whole frame scaled to fit 224x224, padded top/bottom with
-               black, so nothing is cropped but objects shrink.
-    tiles:     3 overlapping square tiles (left / centre / right, each
-               height x height) covering the full width; search takes the
-               max score across tiles, so small/off-centre objects get a
-               full-resolution view. Costs 3x the embedding work.
+    Unlike the Stage 1 ``tiles`` mode (full-height tiles, same scale as a
+    centre crop), these are a real zoom: a 1920x1080 frame gives 670px
+    tiles, so an object is ~2.9x larger in the 224px CLIP input than in
+    the letterboxed full frame. Tiles overlap and cover every corner.
     """
+    side = max(1, int(round(min(w, h) * 0.62)))
+    xs = [round(v) for v in np.linspace(0, max(0, w - side), 3)]
+    ys = [round(v) for v in np.linspace(0, max(0, h - side), 2)]
+    return [(x, y, x + side, y + side) for y in ys for x in xs]
+
+
+def _iou(a, b) -> float:
+    x0, y0 = max(a[0], b[0]), max(a[1], b[1])
+    x1, y1 = min(a[2], b[2]), min(a[3], b[3])
+    inter = max(0, x1 - x0) * max(0, y1 - y0)
+    union = ((a[2] - a[0]) * (a[3] - a[1])
+             + (b[2] - b[0]) * (b[3] - b[1]) - inter)
+    return inter / union if union else 0.0
+
+
+def motion_crop_boxes(image: Image.Image,
+                      background_gray: np.ndarray | None,
+                      max_crops: int = MAX_MOTION_CROPS
+                      ) -> list[tuple[int, int, int, int]]:
+    """Boxes around what changed vs the video's median background.
+
+    Fixed surveillance cameras make this cheap and explainable: median
+    frame = empty scene (anything present >half the clip is background),
+    absdiff + threshold + morphology = moving/new blobs. Each blob gets
+    a padded square crop (context included, min side 28% of frame height
+    so a person is not cropped to a torso). Static small objects produce
+    no motion box by design; the grid tiles cover those. Returns [] when
+    no background is available.
+    """
+    if background_gray is None:
+        return []
+    import cv2
+
+    w, h = image.size
+    rgb = np.asarray(image)
+    bg = background_gray
+    if bg.ndim == 2:  # grey background: replicate channels
+        bg = np.repeat(bg[:, :, None], 3, axis=2)
+    if bg.shape[:2] != rgb.shape[:2]:
+        bg = cv2.resize(bg, (w, h), interpolation=cv2.INTER_LINEAR)
+    # Colour diff, not grey: a red top / green shoes can match the
+    # background in luminance while differing strongly in one channel.
+    diff = cv2.absdiff(rgb, bg).max(axis=2)
+    mask = cv2.threshold(diff, 18, 255, cv2.THRESH_BINARY)[1]
+    mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN,
+                            np.ones((3, 3), np.uint8))
+    mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE,
+                            np.ones((9, 9), np.uint8))
+    contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL,
+                                   cv2.CHAIN_APPROX_SIMPLE)
+    frame_area = float(w * h)
+    candidates = []
+    for contour in contours:
+        area = cv2.contourArea(contour)
+        if not (0.0005 * frame_area <= area <= 0.15 * frame_area):
+            continue
+        x, y, bw, bh = cv2.boundingRect(contour)
+        side = int(min(max(bw, bh) * 1.8, 0.28 * min(w, h) * 2.2))
+        side = max(side, int(0.28 * min(w, h)))
+        side = min(side, w, h)
+        cx, cy = x + bw // 2, y + bh // 2
+        x0 = min(max(0, cx - side // 2), w - side)
+        y0 = min(max(0, cy - side // 2), h - side)
+        candidates.append((area, (x0, y0, x0 + side, y0 + side)))
+    candidates.sort(key=lambda c: -c[0])
+    kept: list[tuple[int, int, int, int]] = []
+    for _area, box in candidates:
+        if all(_iou(box, k) <= 0.45 for k in kept):
+            kept.append(box)
+        if len(kept) >= max_crops:
+            break
+    return kept
+
+
+def _letterbox(image: Image.Image) -> Image.Image:
+    w, h = image.size
+    scale = 224 / max(w, h)
+    resized = image.resize((round(w * scale), round(h * scale)),
+                           Image.BICUBIC)
+    canvas = Image.new("RGB", (224, 224), (0, 0, 0))
+    canvas.paste(resized, ((224 - resized.width) // 2,
+                           (224 - resized.height) // 2))
+    return canvas
+
+
+def preprocess_views(image: Image.Image, mode: str,
+                     background_gray: np.ndarray | None = None) -> list[dict]:
+    """Views of one frame: [{image, box (normalised xyxy), kind}].
+
+    centre:    frame unchanged; CLIP processor centre-crops (~44% width
+               lost on 16:9). Kind ``full``.
+    letterbox: whole frame padded to square; nothing cropped, objects
+               shrink. Kind ``full``. (Frozen Stage 1 baseline.)
+    tiles:     3 full-height square tiles, max score (Stage 1 mode).
+    zoom:      Stage 2. Letterbox full frame (scene context) + 2x3 grid
+               tiles (static small objects, real zoom) + up to 4 motion
+               crops vs the median background (people/actions). Search
+               fuses per-kind robust-z scores, so the extra views cannot
+               win merely by being more numerous (max-of-many inflation).
+    """
+    w, h = image.size
+
+    def view(img, box, kind):
+        return {"image": img,
+                "box": [round(box[0] / w, 4), round(box[1] / h, 4),
+                        round(box[2] / w, 4), round(box[3] / h, 4)],
+                "kind": kind}
+
     if mode == "centre":
-        return [image]
+        return [view(image, (0, 0, w, h), "full")]
     if mode == "letterbox":
-        w, h = image.size
-        scale = 224 / max(w, h)
-        resized = image.resize((round(w * scale), round(h * scale)),
-                               Image.BICUBIC)
-        canvas = Image.new("RGB", (224, 224), (0, 0, 0))
-        canvas.paste(resized, ((224 - resized.width) // 2,
-                               (224 - resized.height) // 2))
-        return [canvas]
+        return [view(_letterbox(image), (0, 0, w, h), "full")]
     if mode == "tiles":
-        w, h = image.size
-        if w <= h:  # portrait/square: one tile is the whole frame
-            return [image]
+        if w <= h:
+            return [view(image, (0, 0, w, h), "grid")]
         starts = [0, (w - h) // 2, w - h]
-        return [image.crop((x, 0, x + h, h)) for x in starts]
+        return [view(image.crop((x, 0, x + h, h)), (x, 0, x + h, h), "grid")
+                for x in starts]
+    if mode in ("zoom", "split"):
+        # split = same logical views as zoom; cmd_index reuses embeddings
+        # for unchanged grid tiles / duplicate motion crops (place/event
+        # split: index the empty room once, then only what changes).
+        views = [view(_letterbox(image), (0, 0, w, h), "full")]
+        for box in grid_tile_boxes(w, h):
+            crop = image.crop(box).resize((224, 224), Image.BICUBIC)
+            views.append(view(crop, box, "grid"))
+        for box in motion_crop_boxes(image, background_gray):
+            crop = image.crop(box).resize((224, 224), Image.BICUBIC)
+            views.append(view(crop, box, "motion"))
+        return views
     raise ValueError(f"Unknown preprocess mode: {mode}")
+
+
+def preprocess_image(image: Image.Image, mode: str) -> list[Image.Image]:
+    """Back-compat wrapper: just the view images (no background)."""
+    return [v["image"] for v in preprocess_views(image, mode)]
 
 
 def package_versions() -> dict:
@@ -410,8 +542,14 @@ def sample_video(path: Path, target_fps: float, info: dict | None = None):
 
 
 def save_index(out_dir: Path, embeddings: np.ndarray, frames: list[dict],
-               thumbs: list[Image.Image], config: dict) -> None:
-    """embeddings: (n_frames, n_views, dim)."""
+               thumbs: list[Image.Image], config: dict,
+               views: list[dict] | None = None) -> None:
+    """embeddings: (n_frames, n_views, dim), or (n_views, dim) + views.
+
+    With ``views`` (Stage 2 zoom: variable views per frame) each view is
+    {frame_idx, kind, box} and is written to views.json; the winning
+    view's box is what the contact sheet draws.
+    """
     out_dir.mkdir(parents=True, exist_ok=True)
     thumb_dir = out_dir / "thumbs"
     thumb_dir.mkdir(exist_ok=True)
@@ -426,6 +564,8 @@ def save_index(out_dir: Path, embeddings: np.ndarray, frames: list[dict],
         times=np.array([f["time_s"] for f in frames], dtype=np.float64),
     )
     (out_dir / "metadata.json").write_text(json.dumps(frames, indent=2))
+    if views is not None:
+        (out_dir / "views.json").write_text(json.dumps(views, indent=2))
     config = dict(config)
     config["embeddings_file_bytes"] = (out_dir / "index.npz").stat().st_size
     config["thumbnails_bytes"] = sum(
@@ -438,13 +578,24 @@ def save_index(out_dir: Path, embeddings: np.ndarray, frames: list[dict],
 
 
 def load_index(index_dir: Path):
+    """Return (embeddings (n_views, dim), frames, config, views)."""
     data = np.load(index_dir / "index.npz", allow_pickle=False)
     frames = json.loads((index_dir / "metadata.json").read_text())
     config = json.loads((index_dir / "config.json").read_text())
     embeddings = data["embeddings"]
-    if embeddings.ndim == 2:  # legacy single-view index
-        embeddings = embeddings[:, None, :]
-    return l2_normalise(embeddings), frames, config
+    views_path = index_dir / "views.json"
+    if views_path.exists():
+        views = json.loads(views_path.read_text())
+        assert embeddings.ndim == 2 and len(views) == len(embeddings)
+    else:  # legacy fixed-views index: synthesise view metadata
+        if embeddings.ndim == 2:
+            embeddings = embeddings[:, None, :]
+        kind = "grid" if config.get("preprocess") == "tiles" else "full"
+        views = [{"frame_idx": i, "kind": kind, "box": [0, 0, 1, 1]}
+                 for i in range(len(frames))
+                 for _ in range(embeddings.shape[1])]
+        embeddings = embeddings.reshape(-1, embeddings.shape[2])
+    return l2_normalise(embeddings), frames, config, views
 
 
 def cmd_index(args) -> int:
@@ -462,21 +613,78 @@ def cmd_index(args) -> int:
     backend = make_backend(args.backend, args.model, revision)
 
     started = time.perf_counter()
-    frames, view_images, thumbs, video_info = [], [], [], {}
-    views_per_frame = None
+    frames, thumbs, video_info, views_meta = [], [], {}, []
+    embed_chunks, pending = [], []
+    view_job: list[int] = []  # view -> row in the actually-embedded jobs
+    n_jobs = 0
+    embed_s = 0.0
+
+    def flush_pending():
+        nonlocal embed_s
+        if pending:
+            t0 = time.perf_counter()
+            embed_chunks.append(backend.embed_images(pending, batch=64))
+            embed_s += time.perf_counter() - t0
+            pending.clear()
+
     for path in paths:
         video_id = path.stem  # files are named by video ID, per the brief
         info: dict = {"sha256": sha256_file(path)}
+        background = None
+        if args.preprocess in ("zoom", "split"):
+            # Pass 1: median background (downscaled grey) for motion crops.
+            import cv2
+            stack = []
+            for _t, image in sample_video(path, args.fps, info):
+                small = image.resize((480, max(1, round(480 * image.height
+                                                         / image.width))))
+                stack.append(np.asarray(small))
+            if stack:
+                background = np.median(np.stack(stack), axis=0).astype(np.uint8)
+            info["motion_background"] = "median of sampled frames (480px colour)"
         count = 0
+        # Split-mode reuse state, reset per video.
+        last_tile_sig: dict[tuple, np.ndarray] = {}
+        last_tile_job: dict[tuple, int] = {}
+        prev_motion: list[tuple[list, int]] = []  # (box, job) previous frame
         for time_s, image in sample_video(path, args.fps, info):
-            views = preprocess_image(image, args.preprocess)
-            if views_per_frame is None:
-                views_per_frame = len(views)
-            elif len(views) != views_per_frame:
-                raise RuntimeError("Inconsistent view count across frames; "
-                                   "mixed aspect ratios need per-frame views.")
-            frames.append({"video_id": video_id, "time_s": round(float(time_s), 3)})
-            view_images.extend(views)
+            frame_idx = len(frames)
+            frame_motion: list[tuple[list, int]] = []
+            for v in preprocess_views(image, args.preprocess, background):
+                views_meta.append({"frame_idx": frame_idx, "kind": v["kind"],
+                                   "box": v["box"]})
+                reuse_job = None
+                if args.preprocess == "split" and v["kind"] == "grid":
+                    sig = np.asarray(v["image"].resize((32, 32))).astype(np.float32)
+                    key = tuple(v["box"])
+                    if key in last_tile_sig and \
+                            np.abs(sig - last_tile_sig[key]).mean() <= 4.0:
+                        reuse_job = last_tile_job[key]
+                    else:
+                        last_tile_sig[key] = sig
+                elif args.preprocess == "split" and v["kind"] == "motion":
+                    for prev_box, prev_job in prev_motion:
+                        if _iou(v["box"], prev_box) > 0.7:
+                            reuse_job = prev_job
+                            break
+                if reuse_job is not None:
+                    view_job.append(reuse_job)
+                    job = reuse_job
+                else:
+                    view_job.append(n_jobs)
+                    job = n_jobs
+                    n_jobs += 1
+                    pending.append(v["image"])
+                    if len(pending) >= 256:
+                        flush_pending()
+                if args.preprocess == "split" and v["kind"] == "grid" \
+                        and reuse_job is None:
+                    last_tile_job[tuple(v["box"])] = job
+                if v["kind"] == "motion":
+                    frame_motion.append((v["box"], job))
+            prev_motion = frame_motion
+            frames.append({"video_id": video_id,
+                           "time_s": round(float(time_s), 3)})
             thumb = image.copy()
             thumb.thumbnail((320, 320))
             thumbs.append(thumb)
@@ -484,38 +692,50 @@ def cmd_index(args) -> int:
         info["frames_sampled"] = count
         video_info[video_id] = info
         print(f"{video_id}: sampled {count} frames at ~{args.fps} fps "
-              f"({args.preprocess}, {views_per_frame} view(s)/frame)")
+              f"({args.preprocess})")
     if not frames:
         print("No frames sampled.", file=sys.stderr)
         return 2
-
-    decode_s = time.perf_counter() - started
-    embed_started = time.perf_counter()
-    flat = backend.embed_images(view_images)
-    embed_s = time.perf_counter() - embed_started
-    embeddings = flat.reshape(len(frames), views_per_frame, -1)
+    flush_pending()
+    job_embeddings = np.concatenate(embed_chunks, axis=0)
+    embeddings = job_embeddings[np.array(view_job)]
     elapsed = time.perf_counter() - started
+    kinds: dict[str, int] = {}
+    for v in views_meta:
+        kinds[v["kind"]] = kinds.get(v["kind"], 0) + 1
     config = {
         "model": backend.model_id,
         "model_revision": getattr(backend, "model_revision", None),
         "backend": backend.name,
         "device": backend.device,
         "preprocess": args.preprocess,
-        "views_per_frame": views_per_frame,
+        "views_total": len(views_meta),
+        "embedded_views": int(n_jobs),
+        "reused_views": int(len(views_meta) - n_jobs),
+        "views_by_kind": kinds,
+        "views_per_frame": round(len(views_meta) / len(frames), 3),
         "sample_fps": args.fps,
         "prompt_templates": list(PROMPT_TEMPLATES),
         "smoothing_kernel": list(SMOOTHING_KERNEL),
+        "fusion": (f"query-adaptive: (1-w)*z(full) + w*z(best grid/motion), "
+                   f"w={ZOOM_VIEW_WEIGHT} scene/large, "
+                   f"w={DETAIL_ZOOM_WEIGHT} colour/attribute-detail"
+                   if args.preprocess in ("zoom", "split")
+                   else "max cosine across views"),
         "frames_processed": len(frames),
         "videos": video_info,
-        "embedding_dim": int(embeddings.shape[2]),
+        "embedding_dim": int(embeddings.shape[1]),
         "indexing_time_s": round(elapsed, 3),
-        "decode_sample_time_s": round(decode_s, 3),
         "embed_time_s": round(embed_s, 3),
         "package_versions": package_versions(),
-        "score": "smoothed cosine similarity (max across views); ranking "
-                 "score, not a probability",
+        "score": ("smoothed fused robust-z (full + best zoom view); ranking "
+                  "score, not a probability"
+                  if args.preprocess in ("zoom", "split")
+                  else "smoothed cosine similarity (max across views); "
+                       "ranking score, not a probability"),
     }
-    save_index(Path(args.out), embeddings, frames, thumbs, config)
+    save_index(Path(args.out), embeddings, frames, thumbs, config,
+               views=views_meta)
     saved = json.loads((Path(args.out) / "config.json").read_text())
     print(json.dumps(saved, indent=2))
     print(f"Index written to {args.out} ({saved['index_bytes'] / 1e6:.2f} MB, "
@@ -580,21 +800,171 @@ def sustained_interval(scores: np.ndarray):
 
 
 # --------------------------------------------------------------------------- #
+# Transition scoring: search for the change, not the pose
+# --------------------------------------------------------------------------- #
+# General verb table (not per-query): an action is a change between two
+# pose descriptions along time. "step" = before -> after (getting up);
+# "dip" = upright -> bent -> upright (bending). Direction verbs
+# (walking left) are deliberately absent: pose prompts cannot tell left
+# from right; that needs track centroids, not CLIP.
+ACTION_TRANSITIONS = [
+    (r"\b(getting up|gets up|standing up|stands up|rising|rise)\b",
+     "a person sitting on a chair", "a person standing up", "step"),
+    (r"\b(sitting down|sits down)\b",
+     "a person standing up", "a person sitting on a chair", "step"),
+    (r"\b(bending|bends|bent over|leaning over)\b",
+     "a person standing upright", "a person bending over", "dip"),
+    (r"\b(reaching|reaches)\b",
+     "a person with arms at their sides", "a person reaching out an arm", "step"),
+]
+
+
+def parse_action_transition(text: str):
+    """(before_prompt, after_prompt, mode) for a known action verb, else None."""
+    cleaned = clean_query(text)
+    for pattern, before, after, mode in ACTION_TRANSITIONS:
+        if re.search(pattern, cleaned, flags=re.I):
+            return before, after, mode
+    return None
+
+
+def transition_curve(before: np.ndarray, after: np.ndarray,
+                     video_ids: list[str], delta: int = 3,
+                     mode: str = "step") -> np.ndarray:
+    """Per-frame transition score; -inf where the window crosses a video.
+
+    step: after(t+d) + before(t-d) - before(t+d) - after(t-d). Reversing
+    the clip (or swapping before/after) negates the peak, which is the
+    free sanity test single-frame CLIP cannot pass.
+    dip:  after(t) - max(after(t-d), after(t+d))
+          + 0.5 * (before(t-d) + before(t+d)) - before(t), i.e. bent now,
+          upright either side.
+    delta is in sampled frames (3 = 1.5 s at 2 fps).
+    """
+    n = len(before)
+    out = np.full(n, -np.inf)
+    for i in range(n):
+        lo, hi = i - delta, i + delta
+        if lo < 0 or hi >= n:
+            continue
+        if not (video_ids[lo] == video_ids[i] == video_ids[hi]):
+            continue
+        if mode == "dip":
+            out[i] = (after[i] - max(after[lo], after[hi])
+                      + 0.5 * (before[lo] + before[hi]) - before[i])
+        else:
+            out[i] = after[hi] + before[lo] - before[hi] - after[lo]
+    return out
+
+
+# --------------------------------------------------------------------------- #
 # Search + contact sheet
 # --------------------------------------------------------------------------- #
-def _raw_scores(backend, texts, embeddings):
-    """Cosine of each text vs each frame, max across views: (n_texts, n_frames)."""
+def _robust_z(values: np.ndarray) -> np.ndarray:
+    """Mean/std z-score: how unusual is this view for this query?
+
+    (Median/MAD was tried first and rejected by measurement: on static
+    scenes the MAD collapses and z inflates -- Q07 reached 6.4 -- letting
+    one kind dominate fusion for a distributional, not visual, reason.)
+    """
+    scale = float(np.std(values)) or 1.0
+    return np.clip((values - float(np.mean(values))) / scale, -2.0, 6.0)
+
+
+def zoom_weight_for_query(text: str) -> float:
+    """Detail queries trust zoom views; scene/large queries trust full.
+
+    A colour/pattern attribute (``green shoes``, ``orange packets``) is
+    exactly what a letterboxed 224px frame destroys, while a large or
+    scene-level subject (``large white bus``, ``waiting area``) is what
+    zoom crops destroy (context). ``large`` therefore overrides colour.
+    """
+    words = set(re.findall(r"[a-z]+", text.lower()))
+    if words & DETAIL_CUES and "large" not in words:
+        return DETAIL_ZOOM_WEIGHT
+    return ZOOM_VIEW_WEIGHT
+
+
+def fuse_view_scores(view_scores: np.ndarray, views: list[dict],
+                     n_frames: int, query_texts: list[str] | None = None,
+                     fixed_weight: float | None = None,
+                     kinds_allowed: set[str] | None = None):
+    """(n_texts, n_views) cosines -> (frame scores, winning view per frame).
+
+    Legacy single-kind indexes keep the exact Stage 1 rule (max cosine).
+    Zoom indexes fuse per-kind robust-z: raw cosines are not comparable
+    across view kinds (a tight crop scores systematically higher, and
+    max-of-11 views inflates), so each kind is normalised against its
+    own distribution for this query first, then
+    fused = (1-w)*z(full frame) + w*z(best grid/motion view), with w
+    query-adaptive (see zoom_weight_for_query): 0.55 for scene/large
+    queries, 0.90 for colour/attribute-detail queries. A single fixed
+    weight was measured to fail either way -- 0.55 kept the wrong-video
+    scene picks for Q11/Q13, 0.90 broke the temporal Q05 (cyclist frame).
+    """
+    if kinds_allowed is not None:
+        keep = [i for i, v in enumerate(views) if v["kind"] in kinds_allowed]
+        view_scores = view_scores[:, keep]
+        views = [views[i] for i in keep]
+    kinds = [v["kind"] for v in views]
+    frame_idx = np.array([v["frame_idx"] for v in views])
+    n_texts = view_scores.shape[0]
+    frame_scores = np.full((n_texts, n_frames), -np.inf)
+    winning = np.zeros((n_texts, n_frames), dtype=int)
+    if not ({"full"} & set(kinds) and {"grid", "motion"} & set(kinds)):
+        for qi in range(n_texts):
+            for vi, fi in enumerate(frame_idx):
+                if view_scores[qi, vi] > frame_scores[qi, fi]:
+                    frame_scores[qi, fi] = view_scores[qi, vi]
+                    winning[qi, fi] = vi
+        return frame_scores, winning
+    z = np.zeros_like(view_scores, dtype=np.float64)
+    for kind in set(kinds):
+        cols = [i for i, k in enumerate(kinds) if k == kind]
+        for qi in range(n_texts):
+            z[qi, cols] = _robust_z(view_scores[qi, cols])
+    for qi in range(n_texts):
+        best_full = np.full(n_frames, -np.inf)
+        best_zoom = np.full(n_frames, -np.inf)
+        arg_full = np.zeros(n_frames, dtype=int)
+        arg_zoom = np.zeros(n_frames, dtype=int)
+        for vi, fi in enumerate(frame_idx):
+            if kinds[vi] == "full":
+                if z[qi, vi] > best_full[fi]:
+                    best_full[fi], arg_full[fi] = z[qi, vi], vi
+            elif z[qi, vi] > best_zoom[fi]:
+                best_zoom[fi], arg_zoom[fi] = z[qi, vi], vi
+        has_zoom = np.isfinite(best_zoom)
+        w = fixed_weight if fixed_weight is not None else (
+            zoom_weight_for_query(query_texts[qi])
+            if query_texts else ZOOM_VIEW_WEIGHT)
+        frame_scores[qi] = np.where(
+            has_zoom, (1 - w) * best_full + w * best_zoom, best_full)
+        winning[qi] = np.where(has_zoom & (best_zoom >= best_full),
+                               arg_zoom, arg_full)
+    return frame_scores, winning
+
+
+def _frame_scores(backend, texts, embeddings, views, n_frames):
+    """Fused per-frame scores + winning view index, per text."""
     text_emb = backend.embed_texts(texts)
-    return np.einsum("qd,fvd->qfv", text_emb, embeddings).max(axis=2)
+    view_scores = text_emb @ embeddings.T
+    return fuse_view_scores(view_scores, views, n_frames, texts)
 
 
 def search_index(index_dir: Path, queries: list[dict], backend,
-                 smoothing: bool = True, temporal_mode: str = "off"
+                 smoothing: bool = True, temporal_mode: str = "off",
+                 transition_mode: str = "off",
+                 fusion_weight: float | None = None
                  ) -> tuple[list[dict], list[dict]]:
-    embeddings, frames, _config = load_index(index_dir)
+    embeddings, frames, _config, views = load_index(index_dir)
     video_ids = [f["video_id"] for f in frames]
     times = np.array([f["time_s"] for f in frames], dtype=np.float64)
-    raw = _raw_scores(backend, [q["text"] for q in queries], embeddings)
+    _text_emb = backend.embed_texts([q["text"] for q in queries])
+    view_cosines = _text_emb @ embeddings.T  # raw, query-independent scale
+    raw, winning = fuse_view_scores(view_cosines, views, len(frames),
+                                    [q["text"] for q in queries],
+                                    fixed_weight=fusion_weight)
     answers, picks = [], []
     for qi, query in enumerate(queries):
         scores = raw[qi]
@@ -603,8 +973,10 @@ def search_index(index_dir: Path, queries: list[dict], backend,
             parsed = parse_temporal_query(query["text"])
             if parsed is not None:
                 target, anchors, when = parsed
-                target_raw = _raw_scores(backend, [target], embeddings)[0]
-                anchor_raw = _raw_scores(backend, anchors, embeddings)
+                target_raw = _frame_scores(backend, [target], embeddings,
+                                           views, len(frames))[0][0]
+                anchor_raw = _frame_scores(backend, anchors, embeddings,
+                                           views, len(frames))[0]
                 allowed = np.zeros(len(frames), dtype=bool)
                 cutoffs = {}
                 for vid in dict.fromkeys(video_ids):
@@ -633,6 +1005,27 @@ def search_index(index_dir: Path, queries: list[dict], backend,
                     scores = np.where(allowed, target_raw, -np.inf)
                 else:  # no anchor evidence: fall back to target-only ranking
                     scores = target_raw
+        transition_info = None
+        if transition_mode == "auto":
+            parsed_action = parse_action_transition(query["text"])
+            if parsed_action is not None:
+                before_p, after_p, mode = parsed_action
+                b = _frame_scores(backend, [before_p], embeddings, views,
+                                  len(frames))[0][0]
+                a = _frame_scores(backend, [after_p], embeddings, views,
+                                  len(frames))[0][0]
+                curve = transition_curve(b, a, video_ids, delta=3, mode=mode)
+                finite = np.isfinite(curve)
+                if finite.any():
+                    filled = np.where(finite, curve, np.min(curve[finite]))
+                    # Identity (who/where) + change (when): z of each, so
+                    # neither scale dominates. Off by default; measured in
+                    # experiments/ablation_stage2.json.
+                    scores = _robust_z(np.where(np.isfinite(scores), scores,
+                                                np.min(scores[np.isfinite(scores)]))) \
+                        + _robust_z(filled)
+                    transition_info = {"before": before_p, "after": after_p,
+                                       "mode": mode, "delta_samples": 3}
         ranked = smooth_scores(np.where(np.isfinite(scores), scores, -1.0),
                                video_ids) if smoothing else scores
         ranked = np.where(np.isfinite(scores), ranked, -np.inf)
@@ -650,12 +1043,31 @@ def search_index(index_dir: Path, queries: list[dict], backend,
             "time_s": round(float(frame["time_s"]), 1),
             "score": round(float(ranked[best]), 4),
         })
+        order = np.argsort(-ranked)
+        top5, chosen = [], []
+        for i in order:  # separated top-5 evidence frames
+            if all(video_ids[i] != video_ids[j]
+                   or abs(times[i] - times[j]) > 2.0 for j in chosen):
+                chosen.append(int(i))
+                wv = views[int(winning[qi][i])]
+                top5.append({"video_id": video_ids[i],
+                             "time_s": round(float(times[i]), 1),
+                             "score": round(float(ranked[i]), 4),
+                             "winning_kind": wv["kind"], "box": wv["box"]})
+            if len(top5) >= 5:
+                break
+        wv = views[int(winning[qi][best])]
         picks.append({"query": query, "frame": frame,
                       "raw_score": float(raw[qi][best]),
                       "score": float(ranked[best]),
                       "margin_to_separated_runner_up":
                           float(ranked[best] - runner_up),
-                      "temporal": temporal_info})
+                      "winning_view": {"kind": wv["kind"], "box": wv["box"]},
+                      "raw_cosine_winning_view":
+                          float(view_cosines[qi][int(winning[qi][best])]),
+                      "top5": top5,
+                      "temporal": temporal_info,
+                      "transition": transition_info})
     return answers, picks
 
 
@@ -674,6 +1086,13 @@ def make_contact_sheet(index_dir: Path, picks: list[dict], out_path: Path,
             thumb = Image.open(thumb_path).convert("RGB")
             thumb.thumbnail((cell_w - 8, img_h - 8))
             sheet.paste(thumb, (x + 4, y + 4))
+            wv = pick.get("winning_view") or {}
+            box = wv.get("box")
+            if box and box != [0, 0, 1, 1]:  # draw the winning zoom box
+                draw.rectangle(
+                    [x + 4 + box[0] * thumb.width, y + 4 + box[1] * thumb.height,
+                     x + 4 + box[2] * thumb.width, y + 4 + box[3] * thumb.height],
+                    outline=(0, 160, 0), width=3)
         q = pick["query"]
         miss = q["id"] in known_misses
         if miss:  # red frame so a known miss never looks like a hit
@@ -698,7 +1117,7 @@ def cmd_search(args) -> int:
         print("Queries file must be a JSON array of {id, text} objects.",
               file=sys.stderr)
         return 2
-    _emb, _frames, config = load_index(index_dir)
+    _emb, _frames, config, _views = load_index(index_dir)
 
     # Backend/model must match the index exactly; never silently substitute.
     index_backend = config.get("backend")
@@ -721,13 +1140,15 @@ def cmd_search(args) -> int:
 
     smoothing = not args.no_smoothing
     answers, picks = search_index(index_dir, queries, backend, smoothing,
-                                  args.temporal_mode)  # warm-up pass
+                                  args.temporal_mode, args.transition_mode,
+                                  args.fusion_weight)  # warm-up pass
     # Median of 3 warm runs: a single timing is noise at this scale.
     warm_runs = []
     for _ in range(3):
         started = time.perf_counter()
         answers, picks = search_index(index_dir, queries, backend, smoothing,
-                                      args.temporal_mode)
+                                      args.temporal_mode, args.transition_mode,
+                                      args.fusion_weight)
         warm_runs.append(time.perf_counter() - started)
     warm_runs_sorted = sorted(warm_runs)
     warm_s = warm_runs_sorted[len(warm_runs_sorted) // 2]
@@ -744,8 +1165,12 @@ def cmd_search(args) -> int:
         "device": config.get("device"),
         "preprocess": config.get("preprocess"),
         "views_per_frame": config.get("views_per_frame"),
+        "views_total": config.get("views_total"),
+        "views_by_kind": config.get("views_by_kind"),
         "smoothing": smoothing,
         "temporal_mode": args.temporal_mode,
+        "transition_mode": args.transition_mode,
+        "fusion_weight": args.fusion_weight,
         "frames_processed": config.get("frames_processed"),
         "index_bytes": config.get("index_bytes"),
         "embeddings_file_bytes": config.get("embeddings_file_bytes"),
@@ -761,6 +1186,11 @@ def cmd_search(args) -> int:
                    "score_raw_full_query": round(p["raw_score"], 4),
                    "margin_to_separated_runner_up":
                        round(p["margin_to_separated_runner_up"], 4),
+                   "winning_view": p.get("winning_view"),
+                   "raw_cosine_winning_view":
+                       round(p.get("raw_cosine_winning_view", float("nan")), 4),
+                   "transition": p.get("transition"),
+                   "top5": p.get("top5"),
                    "temporal": p["temporal"]} for p in picks],
     }
     (out_path.parent / "metrics.json").write_text(json.dumps(metrics, indent=2))
@@ -806,6 +1236,14 @@ def main(argv=None) -> int:
     p_search.add_argument("--temporal-mode", choices=("off", "order"), default="off",
                           help="order: experimental after/before handling "
                                "(default off = honest baseline)")
+    p_search.add_argument("--transition-mode", choices=("off", "auto"),
+                          default="off",
+                          help="auto: for action verbs (getting up, bending) "
+                               "add transition-curve score (default off)")
+    p_search.add_argument("--fusion-weight", type=float, default=None,
+                          help="Fixed zoom fusion weight for every query "
+                               "(default: query-adaptive colour rule, which "
+                               "is tuned on Q01-Q13; use this to ablate it)")
     p_search.add_argument("--known-miss", action="append", default=None,
                           metavar="QUERY_ID",
                           help="Mark this query as a known miss on the "

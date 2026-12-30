@@ -1,0 +1,100 @@
+{
+  "profile": {
+    "threads1_batch16": {
+      "s_for_128_views": 10.992,
+      "ms_per_view": 85.9
+    },
+    "threads1_batch32": {
+      "s_for_128_views": 11.065,
+      "ms_per_view": 86.4
+    },
+    "threads1_batch64": {
+      "s_for_128_views": 11.332,
+      "ms_per_view": 88.5
+    },
+    "threads2_batch16": {
+      "s_for_128_views": 8.415,
+      "ms_per_view": 65.7
+    },
+    "threads2_batch32": {
+      "s_for_128_views": 8.133,
+      "ms_per_view": 63.5
+    },
+    "threads2_batch64": {
+      "s_for_128_views": 8.31,
+      "ms_per_view": 64.9
+    },
+    "threads4_batch16": {
+      "s_for_128_views": 13.086,
+      "ms_per_view": 102.2
+    },
+    "threads4_batch32": {
+      "s_for_128_views": 10.897,
+      "ms_per_view": 85.1
+    },
+    "threads4_batch64": {
+      "s_for_128_views": 18.964,
+      "ms_per_view": 148.2
+    },
+    "pil_bicubic_670_to_224": {
+      "ms_per_crop": 6.69
+    },
+    "cv2_inter_area_then_pil": {
+      "ms_per_crop": 3.71
+    }
+  },
+  "split_counts": {
+    "V1": {
+      "frames": 120,
+      "grid_tiles_total": 720,
+      "grid_changed": {
+        "2.0": 644,
+        "4.0": 197,
+        "8.0": 68
+      },
+      "motion_total": 480,
+      "motion_after_iou_dedup": 187
+    },
+    "V2": {
+      "frames": 120,
+      "grid_tiles_total": 720,
+      "grid_changed": {
+        "2.0": 599,
+        "4.0": 106,
+        "8.0": 45
+      },
+      "motion_total": 480,
+      "motion_after_iou_dedup": 173
+    },
+    "V3": {
+      "frames": 120,
+      "grid_tiles_total": 720,
+      "grid_changed": {
+        "2.0": 668,
+        "4.0": 103,
+        "8.0": 6
+      },
+      "motion_total": 480,
+      "motion_after_iou_dedup": 77
+    },
+    "V4": {
+      "frames": 120,
+      "grid_tiles_total": 720,
+      "grid_changed": {
+        "2.0": 272,
+        "4.0": 97,
+        "8.0": 6
+      },
+      "motion_total": 446,
+      "motion_after_iou_dedup": 102
+    }
+  },
+  "totals": {
+    "full": 480,
+    "grid_changed_thr4": 503,
+    "motion_dedup": 539,
+    "place_grid_on_background": 24,
+    "split_embedded_estimate": 1522,
+    "zoom_embedded": 5261
+  }
+}

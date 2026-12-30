@@ -11,3 +11,7 @@ __pycache__/
 .DS_Store
 CLAUDE_REVIEW_PACK.md
 CLAUDE_REVIEW_PACK2.md
+index_stage2_baseline/
+index_split/
+CLAUDE_STAGE2_PACK.md
+GROK_STAGE2_PACK.md

@@ -1,0 +1,2008 @@
+{
+  "rows": [
+    {
+      "id": "Q01",
+      "baseline": {
+        "id": "Q01",
+        "status": "FOUND",
+        "video_id": "V1",
+        "time_s": 46.5,
+        "score": 0.309
+      },
+      "baseline_verdict": "correct",
+      "baseline_top5": [
+        {
+          "video_id": "V1",
+          "time_s": 46.5,
+          "score": 0.309,
+          "winning_kind": "full",
+          "box": [
+            0,
+            0,
+            1,
+            1
+          ]
+        },
+        {
+          "video_id": "V1",
+          "time_s": 25.5,
+          "score": 0.3068,
+          "winning_kind": "full",
+          "box": [
+            0,
+            0,
+            1,
+            1
+          ]
+        },
+        {
+          "video_id": "V3",
+          "time_s": 6.0,
+          "score": 0.3066,
+          "winning_kind": "full",
+          "box": [
+            0,
+            0,
+            1,
+            1
+          ]
+        },
+        {
+          "video_id": "V3",
+          "time_s": 3.5,
+          "score": 0.3044,
+          "winning_kind": "full",
+          "box": [
+            0,
+            0,
+            1,
+            1
+          ]
+        },
+        {
+          "video_id": "V1",
+          "time_s": 28.0,
+          "score": 0.3032,
+          "winning_kind": "full",
+          "box": [
+            0,
+            0,
+            1,
+            1
+          ]
+        }
+      ],
+      "zoom": {
+        "id": "Q01",
+        "status": "FOUND",
+        "video_id": "V1",
+        "time_s": 25.0,
+        "score": 1.5075
+      },
+      "zoom_verdict": "correct",
+      "zoom_winning_view": {
+        "kind": "motion",
+        "box": [
+          0.1182,
+          0.0741,
+          0.4646,
+          0.6898
+        ]
+      },
+      "zoom_top5": [
+        {
+          "video_id": "V1",
+          "time_s": 25.0,
+          "score": 1.5075,
+          "winning_kind": "motion",
+          "box": [
+            0.1182,
+            0.0741,
+            0.4646,
+            0.6898
+          ]
+        },
+        {
+          "video_id": "V1",
+          "time_s": 27.5,
+          "score": 1.3397,
+          "winning_kind": "motion",
+          "box": [
+            0.1182,
+            0.0722,
+            0.4646,
+            0.688
+          ]
+        },
+        {
+          "video_id": "V1",
+          "time_s": 46.5,
+          "score": 1.2848,
+          "winning_kind": "motion",
+          "box": [
+            0.1406,
+            0.0722,
+            0.487,
+            0.688
+          ]
+        },
+        {
+          "video_id": "V1",
+          "time_s": 44.0,
+          "score": 1.2689,
+          "winning_kind": "motion",
+          "box": [
+            0.249,
+            0.0,
+            0.5953,
+            0.6157
+          ]
+        },
+        {
+          "video_id": "V1",
+          "time_s": 59.0,
+          "score": 1.2559,
+          "winning_kind": "motion",
+          "box": [
+            0.1469,
+            0.0713,
+            0.4932,
+            0.687
+          ]
+        }
+      ],
+      "changed": true
+    },
+    {
+      "id": "Q02",
+      "baseline": {
+        "id": "Q02",
+        "status": "FOUND",
+        "video_id": "V2",
+        "time_s": 19.0,
+        "score": 0.3611
+      },
+      "baseline_verdict": "correct",
+      "baseline_top5": [
+        {
+          "video_id": "V2",
+          "time_s": 19.0,
+          "score": 0.3611,
+          "winning_kind": "full",
+          "box": [
+            0,
+            0,
+            1,
+            1
+          ]
+        },
+        {
+          "video_id": "V2",
+          "time_s": 16.5,
+          "score": 0.3488,
+          "winning_kind": "full",
+          "box": [
+            0,
+            0,
+            1,
+            1
+          ]
+        },
+        {
+          "video_id": "V2",
+          "time_s": 21.5,
+          "score": 0.3261,
+          "winning_kind": "full",
+          "box": [
+            0,
+            0,
+            1,
+            1
+          ]
+        },
+        {
+          "video_id": "V2",
+          "time_s": 57.5,
+          "score": 0.3,
+          "winning_kind": "full",
+          "box": [
+            0,
+            0,
+            1,
+            1
+          ]
+        },
+        {
+          "video_id": "V2",
+          "time_s": 14.0,
+          "score": 0.2994,
+          "winning_kind": "full",
+          "box": [
+            0,
+            0,
+            1,
+            1
+          ]
+        }
+      ],
+      "zoom": {
+        "id": "Q02",
+        "status": "FOUND",
+        "video_id": "V2",
+        "time_s": 19.0,
+        "score": 3.3202
+      },
+      "zoom_verdict": "correct",
+      "zoom_winning_view": {
+        "kind": "grid",
+        "box": [
+          0.3255,
+          0.3796,
+          0.6745,
+          1.0
+        ]
+      },
+      "zoom_top5": [
+        {
+          "video_id": "V2",
+          "time_s": 19.0,
+          "score": 3.3202,
+          "winning_kind": "grid",
+          "box": [
+            0.3255,
+            0.3796,
+            0.6745,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V2",
+          "time_s": 16.5,
+          "score": 3.2682,
+          "winning_kind": "grid",
+          "box": [
+            0.0,
+            0.3796,
+            0.349,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V2",
+          "time_s": 21.5,
+          "score": 2.8529,
+          "winning_kind": "grid",
+          "box": [
+            0.651,
+            0.0,
+            1.0,
+            0.6204
+          ]
+        },
+        {
+          "video_id": "V2",
+          "time_s": 14.0,
+          "score": 2.5355,
+          "winning_kind": "grid",
+          "box": [
+            0.0,
+            0.3796,
+            0.349,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V2",
+          "time_s": 57.5,
+          "score": 2.4613,
+          "winning_kind": "grid",
+          "box": [
+            0.651,
+            0.0,
+            1.0,
+            0.6204
+          ]
+        }
+      ],
+      "changed": false
+    },
+    {
+      "id": "Q03",
+      "baseline": {
+        "id": "Q03",
+        "status": "FOUND",
+        "video_id": "V2",
+        "time_s": 31.0,
+        "score": 0.3032
+      },
+      "baseline_verdict": "correct (weak frame)",
+      "baseline_top5": [
+        {
+          "video_id": "V2",
+          "time_s": 31.0,
+          "score": 0.3032,
+          "winning_kind": "full",
+          "box": [
+            0,
+            0,
+            1,
+            1
+          ]
+        },
+        {
+          "video_id": "V2",
+          "time_s": 51.0,
+          "score": 0.3028,
+          "winning_kind": "full",
+          "box": [
+            0,
+            0,
+            1,
+            1
+          ]
+        },
+        {
+          "video_id": "V2",
+          "time_s": 56.0,
+          "score": 0.3026,
+          "winning_kind": "full",
+          "box": [
+            0,
+            0,
+            1,
+            1
+          ]
+        },
+        {
+          "video_id": "V2",
+          "time_s": 58.5,
+          "score": 0.297,
+          "winning_kind": "full",
+          "box": [
+            0,
+            0,
+            1,
+            1
+          ]
+        },
+        {
+          "video_id": "V2",
+          "time_s": 48.5,
+          "score": 0.2883,
+          "winning_kind": "full",
+          "box": [
+            0,
+            0,
+            1,
+            1
+          ]
+        }
+      ],
+      "zoom": {
+        "id": "Q03",
+        "status": "FOUND",
+        "video_id": "V2",
+        "time_s": 31.0,
+        "score": 3.2496
+      },
+      "zoom_verdict": "correct (weak frame)",
+      "zoom_winning_view": {
+        "kind": "motion",
+        "box": [
+          0.0,
+          0.3556,
+          0.3026,
+          0.8935
+        ]
+      },
+      "zoom_top5": [
+        {
+          "video_id": "V2",
+          "time_s": 31.0,
+          "score": 3.2496,
+          "winning_kind": "motion",
+          "box": [
+            0.0,
+            0.3556,
+            0.3026,
+            0.8935
+          ]
+        },
+        {
+          "video_id": "V2",
+          "time_s": 33.5,
+          "score": 3.0841,
+          "winning_kind": "grid",
+          "box": [
+            0.3255,
+            0.3796,
+            0.6745,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V2",
+          "time_s": 38.0,
+          "score": 2.4753,
+          "winning_kind": "grid",
+          "box": [
+            0.651,
+            0.3796,
+            1.0,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V2",
+          "time_s": 51.5,
+          "score": 2.4567,
+          "winning_kind": "full",
+          "box": [
+            0.0,
+            0.0,
+            1.0,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V2",
+          "time_s": 28.5,
+          "score": 2.3193,
+          "winning_kind": "grid",
+          "box": [
+            0.0,
+            0.3796,
+            0.349,
+            1.0
+          ]
+        }
+      ],
+      "changed": false
+    },
+    {
+      "id": "Q04",
+      "baseline": {
+        "id": "Q04",
+        "status": "FOUND",
+        "video_id": "V1",
+        "time_s": 10.0,
+        "score": 0.2339
+      },
+      "baseline_verdict": "correct",
+      "baseline_top5": [
+        {
+          "video_id": "V1",
+          "time_s": 10.0,
+          "score": 0.2339,
+          "winning_kind": "full",
+          "box": [
+            0,
+            0,
+            1,
+            1
+          ]
+        },
+        {
+          "video_id": "V1",
+          "time_s": 19.5,
+          "score": 0.2324,
+          "winning_kind": "full",
+          "box": [
+            0,
+            0,
+            1,
+            1
+          ]
+        },
+        {
+          "video_id": "V1",
+          "time_s": 33.5,
+          "score": 0.2322,
+          "winning_kind": "full",
+          "box": [
+            0,
+            0,
+            1,
+            1
+          ]
+        },
+        {
+          "video_id": "V1",
+          "time_s": 36.5,
+          "score": 0.2308,
+          "winning_kind": "full",
+          "box": [
+            0,
+            0,
+            1,
+            1
+          ]
+        },
+        {
+          "video_id": "V1",
+          "time_s": 29.0,
+          "score": 0.2304,
+          "winning_kind": "full",
+          "box": [
+            0,
+            0,
+            1,
+            1
+          ]
+        }
+      ],
+      "zoom": {
+        "id": "Q04",
+        "status": "FOUND",
+        "video_id": "V1",
+        "time_s": 25.0,
+        "score": 2.624
+      },
+      "zoom_verdict": "correct (person on pink bench)",
+      "zoom_winning_view": {
+        "kind": "motion",
+        "box": [
+          0.1182,
+          0.0741,
+          0.4646,
+          0.6898
+        ]
+      },
+      "zoom_top5": [
+        {
+          "video_id": "V1",
+          "time_s": 25.0,
+          "score": 2.624,
+          "winning_kind": "motion",
+          "box": [
+            0.1182,
+            0.0741,
+            0.4646,
+            0.6898
+          ]
+        },
+        {
+          "video_id": "V1",
+          "time_s": 28.5,
+          "score": 2.5129,
+          "winning_kind": "grid",
+          "box": [
+            0.0,
+            0.0,
+            0.349,
+            0.6204
+          ]
+        },
+        {
+          "video_id": "V1",
+          "time_s": 20.5,
+          "score": 2.4181,
+          "winning_kind": "grid",
+          "box": [
+            0.0,
+            0.0,
+            0.349,
+            0.6204
+          ]
+        },
+        {
+          "video_id": "V1",
+          "time_s": 33.5,
+          "score": 2.3758,
+          "winning_kind": "grid",
+          "box": [
+            0.0,
+            0.0,
+            0.349,
+            0.6204
+          ]
+        },
+        {
+          "video_id": "V1",
+          "time_s": 39.5,
+          "score": 2.3436,
+          "winning_kind": "grid",
+          "box": [
+            0.0,
+            0.0,
+            0.349,
+            0.6204
+          ]
+        }
+      ],
+      "changed": true
+    },
+    {
+      "id": "Q05",
+      "baseline": {
+        "id": "Q05",
+        "status": "FOUND",
+        "video_id": "V2",
+        "time_s": 51.0,
+        "score": 0.2842
+      },
+      "baseline_verdict": "correct",
+      "baseline_top5": [
+        {
+          "video_id": "V2",
+          "time_s": 51.0,
+          "score": 0.2842,
+          "winning_kind": "full",
+          "box": [
+            0,
+            0,
+            1,
+            1
+          ]
+        },
+        {
+          "video_id": "V2",
+          "time_s": 57.5,
+          "score": 0.2837,
+          "winning_kind": "full",
+          "box": [
+            0,
+            0,
+            1,
+            1
+          ]
+        },
+        {
+          "video_id": "V2",
+          "time_s": 17.5,
+          "score": 0.2799,
+          "winning_kind": "full",
+          "box": [
+            0,
+            0,
+            1,
+            1
+          ]
+        },
+        {
+          "video_id": "V2",
+          "time_s": 55.0,
+          "score": 0.2733,
+          "winning_kind": "full",
+          "box": [
+            0,
+            0,
+            1,
+            1
+          ]
+        },
+        {
+          "video_id": "V2",
+          "time_s": 20.5,
+          "score": 0.2729,
+          "winning_kind": "full",
+          "box": [
+            0,
+            0,
+            1,
+            1
+          ]
+        }
+      ],
+      "zoom": {
+        "id": "Q05",
+        "status": "FOUND",
+        "video_id": "V2",
+        "time_s": 51.5,
+        "score": 2.8494
+      },
+      "zoom_verdict": "correct (pedestrian, bus gone from foreground)",
+      "zoom_winning_view": {
+        "kind": "grid",
+        "box": [
+          0.3255,
+          0.3796,
+          0.6745,
+          1.0
+        ]
+      },
+      "zoom_top5": [
+        {
+          "video_id": "V2",
+          "time_s": 51.5,
+          "score": 2.8494,
+          "winning_kind": "grid",
+          "box": [
+            0.3255,
+            0.3796,
+            0.6745,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V2",
+          "time_s": 21.0,
+          "score": 2.715,
+          "winning_kind": "grid",
+          "box": [
+            0.651,
+            0.0,
+            1.0,
+            0.6204
+          ]
+        },
+        {
+          "video_id": "V2",
+          "time_s": 18.5,
+          "score": 2.5991,
+          "winning_kind": "full",
+          "box": [
+            0.0,
+            0.0,
+            1.0,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V2",
+          "time_s": 33.0,
+          "score": 2.3816,
+          "winning_kind": "motion",
+          "box": [
+            0.2729,
+            0.5046,
+            0.4359,
+            0.7944
+          ]
+        },
+        {
+          "video_id": "V2",
+          "time_s": 49.0,
+          "score": 2.2103,
+          "winning_kind": "full",
+          "box": [
+            0.0,
+            0.0,
+            1.0,
+            1.0
+          ]
+        }
+      ],
+      "changed": true
+    },
+    {
+      "id": "Q06",
+      "baseline": {
+        "id": "Q06",
+        "status": "FOUND",
+        "video_id": "V1",
+        "time_s": 28.5,
+        "score": 0.2307
+      },
+      "baseline_verdict": "correct (camo backpack on black bench, right side)",
+      "baseline_top5": [
+        {
+          "video_id": "V1",
+          "time_s": 28.5,
+          "score": 0.2307,
+          "winning_kind": "full",
+          "box": [
+            0,
+            0,
+            1,
+            1
+          ]
+        },
+        {
+          "video_id": "V3",
+          "time_s": 6.0,
+          "score": 0.229,
+          "winning_kind": "full",
+          "box": [
+            0,
+            0,
+            1,
+            1
+          ]
+        },
+        {
+          "video_id": "V1",
+          "time_s": 2.5,
+          "score": 0.2284,
+          "winning_kind": "full",
+          "box": [
+            0,
+            0,
+            1,
+            1
+          ]
+        },
+        {
+          "video_id": "V1",
+          "time_s": 25.0,
+          "score": 0.2277,
+          "winning_kind": "full",
+          "box": [
+            0,
+            0,
+            1,
+            1
+          ]
+        },
+        {
+          "video_id": "V1",
+          "time_s": 33.5,
+          "score": 0.227,
+          "winning_kind": "full",
+          "box": [
+            0,
+            0,
+            1,
+            1
+          ]
+        }
+      ],
+      "zoom": {
+        "id": "Q06",
+        "status": "FOUND",
+        "video_id": "V1",
+        "time_s": 27.0,
+        "score": 2.6195
+      },
+      "zoom_verdict": "correct frame (backpack on bench; winning box is wrong region)",
+      "zoom_winning_view": {
+        "kind": "grid",
+        "box": [
+          0.3255,
+          0.3796,
+          0.6745,
+          1.0
+        ]
+      },
+      "zoom_top5": [
+        {
+          "video_id": "V1",
+          "time_s": 27.0,
+          "score": 2.6195,
+          "winning_kind": "grid",
+          "box": [
+            0.3255,
+            0.3796,
+            0.6745,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V1",
+          "time_s": 58.0,
+          "score": 2.5316,
+          "winning_kind": "grid",
+          "box": [
+            0.3255,
+            0.3796,
+            0.6745,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V1",
+          "time_s": 24.0,
+          "score": 2.5245,
+          "winning_kind": "grid",
+          "box": [
+            0.3255,
+            0.3796,
+            0.6745,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V1",
+          "time_s": 50.0,
+          "score": 2.5103,
+          "winning_kind": "grid",
+          "box": [
+            0.3255,
+            0.3796,
+            0.6745,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V1",
+          "time_s": 16.5,
+          "score": 2.4971,
+          "winning_kind": "grid",
+          "box": [
+            0.3255,
+            0.3796,
+            0.6745,
+            1.0
+          ]
+        }
+      ],
+      "changed": true
+    },
+    {
+      "id": "Q07",
+      "baseline": {
+        "id": "Q07",
+        "status": "FOUND",
+        "video_id": "V2",
+        "time_s": 51.0,
+        "score": 0.2898
+      },
+      "baseline_verdict": "correct (hydrant far left on grass, tiny)",
+      "baseline_top5": [
+        {
+          "video_id": "V2",
+          "time_s": 51.0,
+          "score": 0.2898,
+          "winning_kind": "full",
+          "box": [
+            0,
+            0,
+            1,
+            1
+          ]
+        },
+        {
+          "video_id": "V2",
+          "time_s": 54.0,
+          "score": 0.2887,
+          "winning_kind": "full",
+          "box": [
+            0,
+            0,
+            1,
+            1
+          ]
+        },
+        {
+          "video_id": "V2",
+          "time_s": 48.5,
+          "score": 0.285,
+          "winning_kind": "full",
+          "box": [
+            0,
+            0,
+            1,
+            1
+          ]
+        },
+        {
+          "video_id": "V2",
+          "time_s": 57.0,
+          "score": 0.2845,
+          "winning_kind": "full",
+          "box": [
+            0,
+            0,
+            1,
+            1
+          ]
+        },
+        {
+          "video_id": "V2",
+          "time_s": 29.5,
+          "score": 0.2812,
+          "winning_kind": "full",
+          "box": [
+            0,
+            0,
+            1,
+            1
+          ]
+        }
+      ],
+      "zoom": {
+        "id": "Q07",
+        "status": "FOUND",
+        "video_id": "V2",
+        "time_s": 24.5,
+        "score": 2.3843
+      },
+      "zoom_verdict": "correct frame (hydrant far left; winning box is wrong region)",
+      "zoom_winning_view": {
+        "kind": "grid",
+        "box": [
+          0.651,
+          0.3796,
+          1.0,
+          1.0
+        ]
+      },
+      "zoom_top5": [
+        {
+          "video_id": "V2",
+          "time_s": 24.5,
+          "score": 2.3843,
+          "winning_kind": "grid",
+          "box": [
+            0.651,
+            0.3796,
+            1.0,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V2",
+          "time_s": 47.5,
+          "score": 2.3517,
+          "winning_kind": "grid",
+          "box": [
+            0.0,
+            0.0,
+            0.349,
+            0.6204
+          ]
+        },
+        {
+          "video_id": "V2",
+          "time_s": 59.5,
+          "score": 2.2567,
+          "winning_kind": "grid",
+          "box": [
+            0.651,
+            0.3796,
+            1.0,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V2",
+          "time_s": 27.0,
+          "score": 2.2516,
+          "winning_kind": "motion",
+          "box": [
+            0.0,
+            0.3157,
+            0.2464,
+            0.7537
+          ]
+        },
+        {
+          "video_id": "V2",
+          "time_s": 41.0,
+          "score": 2.2491,
+          "winning_kind": "grid",
+          "box": [
+            0.0,
+            0.0,
+            0.349,
+            0.6204
+          ]
+        }
+      ],
+      "changed": true
+    },
+    {
+      "id": "Q08",
+      "baseline": {
+        "id": "Q08",
+        "status": "FOUND",
+        "video_id": "V3",
+        "time_s": 2.0,
+        "score": 0.2766
+      },
+      "baseline_verdict": "correct (dispensers on table by bleachers)",
+      "baseline_top5": [
+        {
+          "video_id": "V3",
+          "time_s": 2.0,
+          "score": 0.2766,
+          "winning_kind": "full",
+          "box": [
+            0,
+            0,
+            1,
+            1
+          ]
+        },
+        {
+          "video_id": "V3",
+          "time_s": 6.0,
+          "score": 0.2758,
+          "winning_kind": "full",
+          "box": [
+            0,
+            0,
+            1,
+            1
+          ]
+        },
+        {
+          "video_id": "V3",
+          "time_s": 45.0,
+          "score": 0.2749,
+          "winning_kind": "full",
+          "box": [
+            0,
+            0,
+            1,
+            1
+          ]
+        },
+        {
+          "video_id": "V3",
+          "time_s": 14.0,
+          "score": 0.2749,
+          "winning_kind": "full",
+          "box": [
+            0,
+            0,
+            1,
+            1
+          ]
+        },
+        {
+          "video_id": "V3",
+          "time_s": 22.0,
+          "score": 0.2747,
+          "winning_kind": "full",
+          "box": [
+            0,
+            0,
+            1,
+            1
+          ]
+        }
+      ],
+      "zoom": {
+        "id": "Q08",
+        "status": "FOUND",
+        "video_id": "V3",
+        "time_s": 22.0,
+        "score": 2.8951
+      },
+      "zoom_verdict": "correct",
+      "zoom_winning_view": {
+        "kind": "motion",
+        "box": [
+          0.1604,
+          0.4324,
+          0.4797,
+          1.0
+        ]
+      },
+      "zoom_top5": [
+        {
+          "video_id": "V3",
+          "time_s": 22.0,
+          "score": 2.8951,
+          "winning_kind": "motion",
+          "box": [
+            0.1604,
+            0.4324,
+            0.4797,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V3",
+          "time_s": 19.0,
+          "score": 2.8802,
+          "winning_kind": "motion",
+          "box": [
+            0.1583,
+            0.4056,
+            0.4927,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V3",
+          "time_s": 13.5,
+          "score": 2.7115,
+          "winning_kind": "motion",
+          "box": [
+            0.1604,
+            0.4407,
+            0.475,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V3",
+          "time_s": 25.5,
+          "score": 2.6233,
+          "winning_kind": "motion",
+          "box": [
+            0.1677,
+            0.4769,
+            0.462,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V3",
+          "time_s": 6.5,
+          "score": 2.5501,
+          "winning_kind": "motion",
+          "box": [
+            0.1531,
+            0.3852,
+            0.499,
+            1.0
+          ]
+        }
+      ],
+      "changed": true
+    },
+    {
+      "id": "Q09",
+      "baseline": {
+        "id": "Q09",
+        "status": "FOUND",
+        "video_id": "V4",
+        "time_s": 5.0,
+        "score": 0.2814
+      },
+      "baseline_verdict": "correct (snack packets on table by lockers)",
+      "baseline_top5": [
+        {
+          "video_id": "V4",
+          "time_s": 5.0,
+          "score": 0.2814,
+          "winning_kind": "full",
+          "box": [
+            0,
+            0,
+            1,
+            1
+          ]
+        },
+        {
+          "video_id": "V4",
+          "time_s": 20.5,
+          "score": 0.2811,
+          "winning_kind": "full",
+          "box": [
+            0,
+            0,
+            1,
+            1
+          ]
+        },
+        {
+          "video_id": "V4",
+          "time_s": 24.0,
+          "score": 0.2806,
+          "winning_kind": "full",
+          "box": [
+            0,
+            0,
+            1,
+            1
+          ]
+        },
+        {
+          "video_id": "V4",
+          "time_s": 15.5,
+          "score": 0.2801,
+          "winning_kind": "full",
+          "box": [
+            0,
+            0,
+            1,
+            1
+          ]
+        },
+        {
+          "video_id": "V4",
+          "time_s": 8.0,
+          "score": 0.279,
+          "winning_kind": "full",
+          "box": [
+            0,
+            0,
+            1,
+            1
+          ]
+        }
+      ],
+      "zoom": {
+        "id": "Q09",
+        "status": "FOUND",
+        "video_id": "V4",
+        "time_s": 58.5,
+        "score": 3.0935
+      },
+      "zoom_verdict": "correct",
+      "zoom_winning_view": {
+        "kind": "motion",
+        "box": [
+          0.4458,
+          0.5998,
+          0.6021,
+          0.8797
+        ]
+      },
+      "zoom_top5": [
+        {
+          "video_id": "V4",
+          "time_s": 58.5,
+          "score": 3.0935,
+          "winning_kind": "motion",
+          "box": [
+            0.4458,
+            0.5998,
+            0.6021,
+            0.8797
+          ]
+        },
+        {
+          "video_id": "V4",
+          "time_s": 0.0,
+          "score": 3.0744,
+          "winning_kind": "motion",
+          "box": [
+            0.4464,
+            0.5998,
+            0.6026,
+            0.8797
+          ]
+        },
+        {
+          "video_id": "V4",
+          "time_s": 4.5,
+          "score": 3.0219,
+          "winning_kind": "motion",
+          "box": [
+            0.4458,
+            0.5951,
+            0.6021,
+            0.875
+          ]
+        },
+        {
+          "video_id": "V4",
+          "time_s": 16.0,
+          "score": 2.8481,
+          "winning_kind": "motion",
+          "box": [
+            0.449,
+            0.5998,
+            0.6052,
+            0.8797
+          ]
+        },
+        {
+          "video_id": "V4",
+          "time_s": 7.0,
+          "score": 2.7152,
+          "winning_kind": "motion",
+          "box": [
+            0.4458,
+            0.5998,
+            0.6021,
+            0.8797
+          ]
+        }
+      ],
+      "changed": true
+    },
+    {
+      "id": "Q10",
+      "baseline": {
+        "id": "Q10",
+        "status": "FOUND",
+        "video_id": "V3",
+        "time_s": 6.0,
+        "score": 0.3487
+      },
+      "baseline_verdict": "correct (red top left of chair block)",
+      "baseline_top5": [
+        {
+          "video_id": "V3",
+          "time_s": 6.0,
+          "score": 0.3487,
+          "winning_kind": "full",
+          "box": [
+            0,
+            0,
+            1,
+            1
+          ]
+        },
+        {
+          "video_id": "V3",
+          "time_s": 10.0,
+          "score": 0.3446,
+          "winning_kind": "full",
+          "box": [
+            0,
+            0,
+            1,
+            1
+          ]
+        },
+        {
+          "video_id": "V3",
+          "time_s": 1.0,
+          "score": 0.3433,
+          "winning_kind": "full",
+          "box": [
+            0,
+            0,
+            1,
+            1
+          ]
+        },
+        {
+          "video_id": "V3",
+          "time_s": 3.5,
+          "score": 0.342,
+          "winning_kind": "full",
+          "box": [
+            0,
+            0,
+            1,
+            1
+          ]
+        },
+        {
+          "video_id": "V3",
+          "time_s": 59.0,
+          "score": 0.3416,
+          "winning_kind": "full",
+          "box": [
+            0,
+            0,
+            1,
+            1
+          ]
+        }
+      ],
+      "zoom": {
+        "id": "Q10",
+        "status": "FOUND",
+        "video_id": "V3",
+        "time_s": 7.5,
+        "score": 2.3338
+      },
+      "zoom_verdict": "correct (red top left of chair block)",
+      "zoom_winning_view": {
+        "kind": "motion",
+        "box": [
+          0.1766,
+          0.3843,
+          0.5229,
+          1.0
+        ]
+      },
+      "zoom_top5": [
+        {
+          "video_id": "V3",
+          "time_s": 7.5,
+          "score": 2.3338,
+          "winning_kind": "motion",
+          "box": [
+            0.1766,
+            0.3843,
+            0.5229,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V3",
+          "time_s": 4.5,
+          "score": 2.3226,
+          "winning_kind": "motion",
+          "box": [
+            0.1786,
+            0.3843,
+            0.525,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V3",
+          "time_s": 1.0,
+          "score": 2.1983,
+          "winning_kind": "motion",
+          "box": [
+            0.1891,
+            0.3843,
+            0.5354,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V3",
+          "time_s": 55.0,
+          "score": 2.1953,
+          "winning_kind": "motion",
+          "box": [
+            0.1792,
+            0.3843,
+            0.5255,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V3",
+          "time_s": 10.0,
+          "score": 2.1663,
+          "winning_kind": "motion",
+          "box": [
+            0.1745,
+            0.4417,
+            0.4885,
+            1.0
+          ]
+        }
+      ],
+      "changed": true
+    },
+    {
+      "id": "Q11",
+      "baseline": {
+        "id": "Q11",
+        "status": "FOUND",
+        "video_id": "V1",
+        "time_s": 4.5,
+        "score": 0.294
+      },
+      "baseline_verdict": "WRONG (V1 man walking; no bun/green shoes/bending over bag)",
+      "baseline_top5": [
+        {
+          "video_id": "V1",
+          "time_s": 4.5,
+          "score": 0.294,
+          "winning_kind": "full",
+          "box": [
+            0,
+            0,
+            1,
+            1
+          ]
+        },
+        {
+          "video_id": "V1",
+          "time_s": 10.5,
+          "score": 0.2837,
+          "winning_kind": "full",
+          "box": [
+            0,
+            0,
+            1,
+            1
+          ]
+        },
+        {
+          "video_id": "V1",
+          "time_s": 7.0,
+          "score": 0.2832,
+          "winning_kind": "full",
+          "box": [
+            0,
+            0,
+            1,
+            1
+          ]
+        },
+        {
+          "video_id": "V1",
+          "time_s": 0.0,
+          "score": 0.2757,
+          "winning_kind": "full",
+          "box": [
+            0,
+            0,
+            1,
+            1
+          ]
+        },
+        {
+          "video_id": "V1",
+          "time_s": 14.5,
+          "score": 0.2703,
+          "winning_kind": "full",
+          "box": [
+            0,
+            0,
+            1,
+            1
+          ]
+        }
+      ],
+      "zoom": {
+        "id": "Q11",
+        "status": "FOUND",
+        "video_id": "V4",
+        "time_s": 57.5,
+        "score": 1.8111
+      },
+      "zoom_verdict": "PARTIAL (right person/video V4, but standing at 57.5s; bending over bag happens ~28-34s)",
+      "zoom_winning_view": {
+        "kind": "motion",
+        "box": [
+          0.4458,
+          0.5998,
+          0.6021,
+          0.8797
+        ]
+      },
+      "zoom_top5": [
+        {
+          "video_id": "V4",
+          "time_s": 57.5,
+          "score": 1.8111,
+          "winning_kind": "motion",
+          "box": [
+            0.4458,
+            0.5998,
+            0.6021,
+            0.8797
+          ]
+        },
+        {
+          "video_id": "V1",
+          "time_s": 1.5,
+          "score": 1.7619,
+          "winning_kind": "grid",
+          "box": [
+            0.3255,
+            0.3796,
+            0.6745,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V4",
+          "time_s": 30.5,
+          "score": 1.7149,
+          "winning_kind": "motion",
+          "box": [
+            0.3776,
+            0.5765,
+            0.5339,
+            0.8563
+          ]
+        },
+        {
+          "video_id": "V1",
+          "time_s": 27.0,
+          "score": 1.6998,
+          "winning_kind": "grid",
+          "box": [
+            0.3255,
+            0.3796,
+            0.6745,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V1",
+          "time_s": 5.5,
+          "score": 1.6904,
+          "winning_kind": "motion",
+          "box": [
+            0.7359,
+            0.0,
+            0.9391,
+            0.3611
+          ]
+        }
+      ],
+      "changed": true
+    },
+    {
+      "id": "Q12",
+      "baseline": {
+        "id": "Q12",
+        "status": "FOUND",
+        "video_id": "V3",
+        "time_s": 6.5,
+        "score": 0.3328
+      },
+      "baseline_verdict": "WRONG (light-blue person centre court, not at drink table)",
+      "baseline_top5": [
+        {
+          "video_id": "V3",
+          "time_s": 6.5,
+          "score": 0.3328,
+          "winning_kind": "full",
+          "box": [
+            0,
+            0,
+            1,
+            1
+          ]
+        },
+        {
+          "video_id": "V3",
+          "time_s": 2.0,
+          "score": 0.3312,
+          "winning_kind": "full",
+          "box": [
+            0,
+            0,
+            1,
+            1
+          ]
+        },
+        {
+          "video_id": "V3",
+          "time_s": 35.0,
+          "score": 0.3302,
+          "winning_kind": "full",
+          "box": [
+            0,
+            0,
+            1,
+            1
+          ]
+        },
+        {
+          "video_id": "V3",
+          "time_s": 54.5,
+          "score": 0.3302,
+          "winning_kind": "full",
+          "box": [
+            0,
+            0,
+            1,
+            1
+          ]
+        },
+        {
+          "video_id": "V3",
+          "time_s": 37.5,
+          "score": 0.3289,
+          "winning_kind": "full",
+          "box": [
+            0,
+            0,
+            1,
+            1
+          ]
+        }
+      ],
+      "zoom": {
+        "id": "Q12",
+        "status": "FOUND",
+        "video_id": "V3",
+        "time_s": 54.0,
+        "score": 2.4356
+      },
+      "zoom_verdict": "correct (person at drink table reaching, V3 54s)",
+      "zoom_winning_view": {
+        "kind": "grid",
+        "box": [
+          0.0,
+          0.3796,
+          0.349,
+          1.0
+        ]
+      },
+      "zoom_top5": [
+        {
+          "video_id": "V3",
+          "time_s": 54.0,
+          "score": 2.4356,
+          "winning_kind": "grid",
+          "box": [
+            0.0,
+            0.3796,
+            0.349,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V3",
+          "time_s": 2.5,
+          "score": 2.4243,
+          "winning_kind": "grid",
+          "box": [
+            0.0,
+            0.3796,
+            0.349,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V3",
+          "time_s": 22.5,
+          "score": 2.4158,
+          "winning_kind": "motion",
+          "box": [
+            0.1604,
+            0.4324,
+            0.4797,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V3",
+          "time_s": 19.0,
+          "score": 2.3988,
+          "winning_kind": "motion",
+          "box": [
+            0.1583,
+            0.4056,
+            0.4927,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V3",
+          "time_s": 13.5,
+          "score": 2.3901,
+          "winning_kind": "motion",
+          "box": [
+            0.1604,
+            0.4407,
+            0.475,
+            1.0
+          ]
+        }
+      ],
+      "changed": true
+    },
+    {
+      "id": "Q13",
+      "baseline": {
+        "id": "Q13",
+        "status": "FOUND",
+        "video_id": "V1",
+        "time_s": 36.5,
+        "score": 0.2987
+      },
+      "baseline_verdict": "WRONG (V1 waiting area; snack table is in V4)",
+      "baseline_top5": [
+        {
+          "video_id": "V1",
+          "time_s": 36.5,
+          "score": 0.2987,
+          "winning_kind": "full",
+          "box": [
+            0,
+            0,
+            1,
+            1
+          ]
+        },
+        {
+          "video_id": "V1",
+          "time_s": 26.5,
+          "score": 0.2969,
+          "winning_kind": "full",
+          "box": [
+            0,
+            0,
+            1,
+            1
+          ]
+        },
+        {
+          "video_id": "V1",
+          "time_s": 19.5,
+          "score": 0.2963,
+          "winning_kind": "full",
+          "box": [
+            0,
+            0,
+            1,
+            1
+          ]
+        },
+        {
+          "video_id": "V1",
+          "time_s": 34.0,
+          "score": 0.2954,
+          "winning_kind": "full",
+          "box": [
+            0,
+            0,
+            1,
+            1
+          ]
+        },
+        {
+          "video_id": "V1",
+          "time_s": 23.0,
+          "score": 0.2953,
+          "winning_kind": "full",
+          "box": [
+            0,
+            0,
+            1,
+            1
+          ]
+        }
+      ],
+      "zoom": {
+        "id": "Q13",
+        "status": "FOUND",
+        "video_id": "V4",
+        "time_s": 51.0,
+        "score": 2.1545
+      },
+      "zoom_verdict": "PARTIAL (right person/video V4, but already standing at 51s; getting up happens ~10-12s)",
+      "zoom_winning_view": {
+        "kind": "grid",
+        "box": [
+          0.3271,
+          0.3797,
+          0.6734,
+          1.0
+        ]
+      },
+      "zoom_top5": [
+        {
+          "video_id": "V4",
+          "time_s": 51.0,
+          "score": 2.1545,
+          "winning_kind": "grid",
+          "box": [
+            0.3271,
+            0.3797,
+            0.6734,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V4",
+          "time_s": 0.0,
+          "score": 2.0681,
+          "winning_kind": "grid",
+          "box": [
+            0.3271,
+            0.3797,
+            0.6734,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V4",
+          "time_s": 9.0,
+          "score": 2.0492,
+          "winning_kind": "motion",
+          "box": [
+            0.3214,
+            0.4291,
+            0.5557,
+            0.8489
+          ]
+        },
+        {
+          "video_id": "V4",
+          "time_s": 4.5,
+          "score": 2.0008,
+          "winning_kind": "motion",
+          "box": [
+            0.4458,
+            0.5951,
+            0.6021,
+            0.875
+          ]
+        },
+        {
+          "video_id": "V4",
+          "time_s": 14.5,
+          "score": 2.0005,
+          "winning_kind": "grid",
+          "box": [
+            0.3271,
+            0.3797,
+            0.6734,
+            1.0
+          ]
+        }
+      ],
+      "changed": true
+    }
+  ],
+  "cost": {
+    "baseline_indexing_s": 94.486,
+    "zoom_indexing_s": 822.677,
+    "baseline_index_bytes": 7348972,
+    "zoom_index_bytes": 17095988,
+    "baseline_views": 480,
+    "zoom_views": 5261,
+    "zoom_views_by_kind": {
+      "full": 480,
+      "grid": 2880,
+      "motion": 1901
+    },
+    "baseline_warm_latency_s": 1.6211,
+    "zoom_warm_latency_s": 1.5275
+  }
+}

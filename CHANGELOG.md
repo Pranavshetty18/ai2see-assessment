@@ -53,3 +53,35 @@
   both feed CLIP 224×224 (no smaller-input claim); warm latency and
   indexing reported as medians of 3 runs; README metrics table generated
   from metrics.json. Answers unchanged after rerun.
+
+## Stage 2 — small objects and interactions
+- Frozen letterbox baseline on V1-V4/Q01-Q13 saved first
+  (experiments/stage2_baseline/): 10/13, Q11/Q12/Q13 wrong, Q01-Q05
+  unchanged.
+- New `--preprocess zoom` (default): letterbox full frame + 2x3 grid
+  tiles (real zoom, 670px on 1080p) + up to 4 OpenCV motion crops vs
+  median background (colour absdiff). Variable views/frame stored in
+  views.json; winning view box drawn on contact sheet; top-5 separated
+  evidence frames in metrics.
+- Query-adaptive per-kind z fusion (w=0.90 colour/attribute detail,
+  0.55 scene/large); fixed weights and MAD-z measured and rejected.
+- Result: 11/13 correct + Q11/Q13 partial (right person/video, wrong
+  action moment), no Q01-Q05 regression. Cost: indexing 822.7s vs
+  94.5s, index 17.1MB vs 7.3MB, 5,261 views.
+- Comparison with top-5 before/after: experiments/stage2_comparison.*
+  (compare_stage2.py). Tests 14/14 incl. fusion-vs-scene-bias test.
+
+## Stage 2 refinement (30 Dec 2026, after review)
+- Letterbox restored as default preprocess; zoom/split are experiments
+  (strict gain was 1 query for 8.7x indexing on tuning queries).
+- Fixed-weight/kinds ablation (`--fusion-weight`, experiments/ablation_stage2.*):
+  no fixed weight beats baseline; colour rule isolated as fitted heuristic.
+- Erase test + empty-room subtraction per winning box
+  (experiments/erase_empty_test.*); raw winning-view cosine in metrics.
+- Transition scoring (`--transition-mode auto`): general verb table,
+  step/dip curves; Q11/Q13 action moments fixed on tuning queries,
+  reversed control peaks elsewhere.
+- Split mode (`--preprocess split`): changed-tile + motion-dedup embedding
+  reuse; profile in experiments/profile_split.*. Tests 17/17.
+- README/NOTES contradictions fixed (default, score meaning, test count);
+  box caveats Q04/Q10/Q11 added; Q11 "right person" claim withdrawn.

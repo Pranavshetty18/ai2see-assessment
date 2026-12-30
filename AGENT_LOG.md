@@ -53,3 +53,25 @@ One instruction, one check, one decision (per the brief).
   defend it, keep letterbox default on measured correctness (not a speed
   or crop story), document Q03 fragility, and generate README metrics
   from metrics.json so numbers cannot drift.
+
+- **Instruction (Stage 2):** Frozen baseline on Q01-Q13 first, inspect a
+  miss, predict, then build/evaluate a small-object improvement with
+  before/after ranked evidence, regression + cost, and a test.
+- **Check I ran:** Baseline 10/13 (Q11/Q12/Q13 wrong, eye-verified at
+  full res). Zoom index (grid+motion, 5,261 views) + fusion sweep on
+  saved embeddings: fixed weights fail either Q05 or Q11/Q13; MAD-z
+  inflates on static scenes. Final query-adaptive z fusion: 11/13 +
+  2 partial, Q01-Q05 intact, 14/14 tests, baseline rerun identical.
+- **Decision from that check:** Ship zoom as default despite ~9x
+  indexing cost, keep letterbox switchable, and report Q11/Q13 action
+  timing + Q06/Q07 winning-box misses as known limits, not successes.
+
+## Stage 2 refinement
+- Instruction: apply review fixes (ablation fixed weight, erase test,
+  empty-room subtraction, transition scoring, split if feasible, profile).
+- Checks: ablation on reused zoom index; erase re-embed of winning crops;
+  transition reversed control; split reuse verified with fallback backend
+  (463 embedded / 1,315 logical views at 0.5 fps) then real CLIP split run;
+  pytest 17/17.
+- Decisions: letterbox default restored; transition/split/zoom switchable
+  experiments, not defaults, until they win on untuned queries.

@@ -1,0 +1,90 @@
+Fetching 8 files:   0%|          | 0/8 [00:00<?, ?it/s]Fetching 8 files: 100%|██████████| 8/8 [00:00<00:00, 1179.13it/s]
+Using a slow image processor as `use_fast` is unset and a slow processor was saved with this model. `use_fast=True` will be the default behavior in v4.52, even if the model was saved with a slow processor. This will result in minor differences in outputs. You'll still be able to use a slow processor with `use_fast=False`.
+V1: sampled 120 frames at ~2.0 fps (letterbox, 1 view(s)/frame)
+V2: sampled 120 frames at ~2.0 fps (letterbox, 1 view(s)/frame)
+V3: sampled 120 frames at ~2.0 fps (letterbox, 1 view(s)/frame)
+V4: sampled 120 frames at ~2.0 fps (letterbox, 1 view(s)/frame)
+{
+  "model": "openai/clip-vit-base-patch32",
+  "model_revision": "3d74acf9a28c67741b2f4f2ea7635f0aaf6f0268",
+  "backend": "transformers-clip",
+  "device": "cpu",
+  "preprocess": "letterbox",
+  "views_per_frame": 1,
+  "sample_fps": 2.0,
+  "prompt_templates": [
+    "{}",
+    "a video frame showing {}",
+    "a surveillance camera view of {}"
+  ],
+  "smoothing_kernel": [
+    0.25,
+    0.5,
+    0.25
+  ],
+  "frames_processed": 480,
+  "videos": {
+    "V1": {
+      "sha256": "126d5e255182f9b3844847778c2bd79d40afe9943b4f9b251e373212ecbe66e4",
+      "width": 1920,
+      "height": 1080,
+      "source_fps": 30.0,
+      "frame_count_reported": 1800,
+      "sample_step_frames": 15,
+      "pos_msec_max_abs_diff_s": 0.0,
+      "frames_seen": 1800,
+      "frames_sampled": 120
+    },
+    "V2": {
+      "sha256": "4b485d12527cd524f8455f7e459daec0177d1c77eebceec7720eedc80fa35843",
+      "width": 1920,
+      "height": 1080,
+      "source_fps": 30.0,
+      "frame_count_reported": 1800,
+      "sample_step_frames": 15,
+      "pos_msec_max_abs_diff_s": 0.0,
+      "frames_seen": 1800,
+      "frames_sampled": 120
+    },
+    "V3": {
+      "sha256": "ea8d5b1cb72f3ad69ea374de597e7b368fd0b741bc59d74c64bdee609c76225e",
+      "width": 1920,
+      "height": 1080,
+      "source_fps": 30.0,
+      "frame_count_reported": 1800,
+      "sample_step_frames": 15,
+      "pos_msec_max_abs_diff_s": 0.0,
+      "frames_seen": 1800,
+      "frames_sampled": 120
+    },
+    "V4": {
+      "sha256": "9cc2c90983fdaa4b2297718dccb3d4e9d3cb87dae7c6c6d780e33d22eeaba68f",
+      "width": 1920,
+      "height": 1072,
+      "source_fps": 30.0,
+      "frame_count_reported": 1800,
+      "sample_step_frames": 15,
+      "pos_msec_max_abs_diff_s": 0.0,
+      "frames_seen": 1800,
+      "frames_sampled": 120
+    }
+  },
+  "embedding_dim": 512,
+  "indexing_time_s": 94.486,
+  "decode_sample_time_s": 28.38,
+  "embed_time_s": 66.105,
+  "package_versions": {
+    "python": "3.12.3",
+    "numpy": "2.6.0",
+    "Pillow": "13.0.0",
+    "opencv-python": "5.1.0.95",
+    "torch": "2.16.0+cpu",
+    "transformers": "4.57.6",
+    "huggingface-hub": "0.36.2"
+  },
+  "score": "smoothed cosine similarity (max across views); ranking score, not a probability",
+  "embeddings_file_bytes": 915056,
+  "thumbnails_bytes": 6390415,
+  "index_bytes": 7348972
+}
+Index written to index_stage2_baseline (7.35 MB, 480 frames, 94.5s)

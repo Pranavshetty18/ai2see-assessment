@@ -1,7 +1,156 @@
-# Semantic video retrieval — AI2See Stage 1
+# Semantic video retrieval — AI2See Stages 1-2
 
 Find a moment across a small video archive with a natural-language query.
 Each video is indexed **once**; queries then run against the saved index.
+
+## Stage 2 — small objects and interactions (Q06-Q13, V3 gym + V4 lockers)
+
+Frozen baseline first, before any code change: Stage 1 letterbox code on
+all four videos, Q01-Q13 (`experiments/stage2_baseline/`, 480 frames,
+94.5 s indexing). Eye-verified: **10/13 correct, 3 wrong** -- Q11 picked
+V1 (man walking, no bun/green shoes/bag), Q12 picked V3 centre court
+(light-blue person not at the drink table), Q13 picked V1 (snack table
+is in V4). Q01-Q05 were unchanged (no regression from adding videos).
+Miss inspection: the Q11/Q13 people are ~100-150 px tall in a 1920px
+frame; letterboxed to 224px their defining details (green shoes, bun,
+blue shirt behind a table) are a few pixels -- under one 32px CLIP patch
+-- so scene similarity (benches/chairs/bags in V1) beats the event.
+Prediction: real zoom views should move Q11/Q13 to V4 and Q12 to the
+drink table, at large indexing cost; action *timing* (bending/getting
+up) is not in a still frame and may not improve.
+
+### Improvement: `--preprocess zoom` (experimental; letterbox stays default)
+
+Per sampled frame, ~11 views: letterbox full frame (scene context) +
+**2x3 grid tiles** (square, side 62% of frame height = 670px on 1080p,
+~2.9x zoom vs letterbox; static small objects: backpack, hydrant,
+dispensers, snack packets) + up to **4 motion crops** (colour absdiff
+vs the video's median background, OpenCV morphology/contours, padded
+square crops; people/actions). Fixed cameras make the median background
+an empty-scene estimate; anything present >half the clip is background,
+so motion crops deliberately miss static subjects -- the grid covers
+those. Views are stored flat (`views.json`: frame, kind, normalised
+box); the contact sheet draws the winning view's box in green. That box
+is the winning *view region*, not a detected object box. Counterexamples
+where the frame is right but the box misses the evidence: Q06/Q07 (tile
+does not contain the backpack/hydrant), Q04 (part of the pink bench, not
+the seated person), Q10 (top edge cuts through the person, red top mostly
+outside), Q11 (mostly a chair with a dark coat -- CLIP may have matched
+"black jacket" to the coat, so "right person" for Q11 is **not**
+supported by the box). Q09 and Q11 also win with the identical motion
+box, which suggests a parked object differing from the median background,
+not motion. Right video / right moment / right box are three different
+scores; only the first two are claimed here, and the box score is poor.
+
+Fusion is the unconventional part, and it mattered more than the crops:
+raw cosines are not comparable across view kinds (tight crops score
+higher; max-of-11 inflates), so each kind is z-normalised against its
+own distribution for that query, then fused query-adaptively:
+`(1-w)*z(full) + w*z(best grid/motion)`, w=0.55 for scene/large queries,
+w=0.90 when the query carries a colour/pattern attribute and no
+"large" (detail letterboxing destroys). Measured failures that shaped
+this: fixed w=0.55 kept the wrong-video Q11/Q13 picks; fixed w=0.90
+broke temporal Q05 (cyclist frame); median/MAD z inflated to 6.4 on
+static-scene Q07, so mean/std z is used. The colour-cue rule is a
+heuristic tuned on these 13 queries -- stated plainly, it may not
+generalise; it is one small function (`zoom_weight_for_query`) to ablate.
+
+### Stage 2 results (eye-verified, `experiments/stage2_comparison.md`)
+
+**11/13 correct + 2 partial, no Q01-Q05 regression -- but strict scoring
+gained only one query (Q12) for 8.7x the indexing time.** Q12 fixed
+(V3 54.0 s, person reaching at drink table). Q11/Q13 moved to the right
+video (V4; Q11's box does not prove it is the right person, see above)
+but the wrong action moment: Q11 pick 57.5 s is standing (bending over
+the bag is ~28-34 s), Q13 pick 51.0 s is already standing (getting up is
+~10-12 s). Identity/scene retrieval improved; action timing did not -- a
+global motion-change bonus was tried offline and rejected (it hijacked
+unrelated queries). Transition scoring below addresses timing directly. Top-5
+separated evidence frames before/after are in
+`experiments/stage2_comparison.json` (baseline search rerun for top-5;
+answers byte-identical to the frozen run).
+
+Cost is the honest downside: 5,261 views (480 full + 2,880 grid +
+1,901 motion), indexing **822.7 s vs 94.5 s** baseline on this CPU
+(embed 730 s of it), index 17.1 MB vs 7.3 MB. Warm search latency is
+similar (~1.5 s/13 queries, dominated by text embedding + index load,
+noisy on this box). `--preprocess letterbox` remains available and is
+the right choice when indexing time matters more than small objects.
+Answers are now Q01-Q13 in `answers.json` (score = smoothed fused z,
+not a cosine, not a probability); Stage 1 answers are preserved in
+`experiments/stage1_answers.json`. Tests: 17/17, including grid
+coverage, motion-crop extraction, fusion outvoting scene bias (the
+Q13 failure), and variable-view index round-trip.
+
+
+### Stage 2 refinement after review: ablation, erase test, transitions, split
+
+**Fixed-weight ablation** (`experiments/ablation_stage2.py`, reusing the
+saved zoom index, no re-embedding; accept windows are post-hoc eye labels
+on the tuning queries):
+
+| Variant | Correct | Right video, wrong moment | Wrong video |
+|---|---|---|---|
+| full-only (= letterbox baseline) | 10 | 1 | 2 |
+| full+grid w=0.55 / w=0.90 | 10 / 10 | 1 / 2 | 2 / 1 |
+| full+motion w=0.55 / w=0.90 | 9 / 9 | 2 / 4 | 2 / 0 |
+| full+grid+motion w=0.55 / w=0.90 | 10 / 10 | 1 / 3 | 2 / 0 |
+| full+grid+motion adaptive (colour rule) | 11 | 2 | 0 |
+
+No single fixed weight beats the baseline on strict correctness; the
+colour-word rule is what buys the extra query, and it is fitted to these
+13 queries -- the easiest thing for a reviewer to attack, stated plainly.
+`--fusion-weight` now forces one fixed weight so anyone can ablate it.
+
+**Erase test / empty-room subtraction** (`experiments/erase_empty_test.py`):
+re-embedding each winning crop with the median background pasted over it
+drops the query cosine by only 0.009-0.060 (Q13: -0.004, i.e. the empty
+room scores *higher* than the pick; Q08: 0.009; Q01/Q07: ~0.016), while
+blurring the crop drops it by 0.09-0.19. Scene texture, not the named
+evidence, carries most of the score -- exactly the Stage 3 rejection
+problem. `cos(query,crop) - cos(query,empty crop)` is recorded per pick
+as a candidate rejection signal; static objects are part of the median
+background, so it only applies to moving evidence.
+
+**Transition scoring** (`--transition-mode auto`, off by default): search
+for the change, not the pose. A general verb table maps getting up /
+sitting down / reaching to a step curve
+`after(t+d)+before(t-d)-before(t+d)-after(t-d)` and bending to a dip
+curve (bent now, upright either side), d=1.5 s, combined as
+z(identity score) + z(curve). On the zoom index it moves Q11
+57.5 s -> **V4 30.5 s** (bending window ~28-34 s) and Q13
+51.0 s -> **V4 9.0 s** (getting-up window ~10-12 s), Q12 54.0 -> 54.5 s,
+others unchanged: **13/13 on the tuning queries**, which proves little
+beyond the mechanism working -- the reversed control (sitting-down
+prompts on Q13) peaks elsewhere (V4 48.5 s), as it should. Direction
+verbs (walking left) are deliberately not in the table: pose prompts
+cannot tell left from right; that needs track centroids.
+
+**Place/event split** (`--preprocess split`): same logical views as zoom,
+but a grid tile is re-embedded only when it changed since its last
+embedding (mean abs diff > 4 on a 32x32 signature) and a motion crop only
+when it does not duplicate the previous frame's crop (IoU > 0.7);
+unchanged views reuse the earlier embedding. Index the empty room once,
+then only what changes. Measured real run: 1,352 embedded of 5,261
+logical views, indexing 269.0 s vs zoom 822.7 s, index 9.7 MB vs 17.1 MB
+-- but accuracy **regressed**: split+transition picks Q05 V2 21.0 s (bus
+frame, wrong), Q10 V3 48.5 s and Q12 V3 48.5 s (wrong moments), Q11
+57.5 s (partial again); only Q13 stayed fixed. Stale reused embeddings
+score highly at frames where the evidence has moved on, and duplicated
+embeddings distort the per-kind z distribution. A well-supported negative
+result: split as implemented is not used for the submitted answers, and
+letterbox remains the default. Fixing it needs reuse that expires (or
+place views scored once per video, not copied per frame), which is
+future work, not a claim.
+
+**Profile** (`experiments/profile_split.py`, CPU, noisy shared box):
+embed throughput is thread-bound, not batch-bound -- 2 threads x batch 32
+was fastest (63.5 ms/view), 4 threads x batch 64 slowest (148 ms/view);
+preprocessing a 670px tile costs 6.7 ms in PIL vs 3.7 ms with
+cv2.INTER_AREA first, small next to embedding. Changed-tile estimate at
+threshold 4: 503 of 2,880 grid tiles; motion dedup: 539 of ~1,900 crops;
+split embedded-view estimate 1,522 vs zoom 5,261.
+
 
 ## Run it
 
@@ -11,8 +160,16 @@ pip install -r requirements.txt
 
 # Put the supplied clips in ./videos/ named by video ID, e.g. videos/V1.mp4, videos/V2.mp4
 python main.py index  --videos videos --out index
-python main.py search --index index --queries queries.json --out answers.json
+python main.py search --index index --queries queries_all.json --out answers.json
 ```
+
+Default indexing is `letterbox` (the frozen Stage 1 baseline). Zoom
+gained one strict query for ~8.7x indexing time on the tuning queries,
+so it stays an experiment (`--preprocess zoom`), as does the cheaper
+`--preprocess split` below, until either beats letterbox on queries it
+was not tuned on. The submitted Stage 2 answers were produced with:
+`python main.py index --videos videos --out index --preprocess zoom` then
+`python main.py search --index index --queries queries_all.json --out answers.json --transition-mode auto`.
 
 First run downloads the CLIP weights (`openai/clip-vit-base-patch32`, pinned
 revision `3d74acf9a28c67741b2f4f2ea7635f0aaf6f0268`, ~600 MB) from Hugging
@@ -33,7 +190,7 @@ frames, index size breakdown, indexing time) and small thumbnails used for
 the contact sheet. Footage and the index are git-ignored; only code, answers,
 contact sheet and notes are committed.
 
-Useful switches (defaults are the submitted baseline):
+Useful switches (defaults are the letterbox baseline):
 
 ```bash
 python main.py index  --videos videos --out index --preprocess tiles   # or centre
@@ -63,8 +220,11 @@ python main.py search --index index --queries queries.json --out answers.json --
    rows C/D of the ablation below find the pedestrian too. Letterbox
    changed the Q05 pick; *why* is unproven — see the weak-result section.)
    `--preprocess` offers `centre` (stock),
-   `letterbox` (whole frame padded to square; default) and `tiles` (3
-   overlapping square tiles, max score across tiles, 3× embedding cost).
+   `letterbox` (whole frame padded to square; **default**), `tiles` (3
+   overlapping square tiles, max score across tiles, 3× embedding cost),
+   `zoom` (Stage 2 experiment: full + 2×3 grid + motion crops, fused
+   per-kind z) and `split` (same logical views as zoom, embeddings reused
+   for unchanged tiles / duplicate motion crops).
 3. **Embeddings — CLIP ViT-B/32** (`openai/clip-vit-base-patch32` via
    Transformers, pinned revision). CLIP maps images and text into one space,
    so a text query can rank frames zero-shot with no labels for these scenes.
@@ -86,8 +246,14 @@ python main.py search --index index --queries queries.json --out answers.json --
    boundary. The single argmax frame is returned, so for an action query the
    chosen frame sits *during* the action. `metrics.json` also reports the
    margin to the best separated runner-up (>2 s away or another video).
-6. **Score and status meaning.** `score` is the smoothed cosine similarity —
-   a ranking score, not a probability (matching pairs sit ~0.2–0.36 here).
+6. **Score and status meaning.** In letterbox/centre/tiles modes `score`
+   is the smoothed cosine similarity; in zoom/split modes it is a smoothed
+   fused per-kind z-score. Either way it is a ranking score, not a
+   probability. The z-score is query-relative (each query scaled against
+   itself, so absent events still get a high peak and scores shift when
+   videos are added -- correct Q01 z=1.51 already sits below partial Q11
+   z=1.81), which is why `metrics.json` now also records the raw cosine of
+   the winning view, whose scale does not depend on the query set.
    `status` is always `FOUND` in this baseline: there is no calibrated
    rejection threshold yet, and none can be read off these five queries
    (under centre-crop, wrong Q05 at 0.2588 outscored correct Q04 at 0.2443).
@@ -185,7 +351,7 @@ The centre-crop contact sheet with Q05 marked as a known miss is kept at
 `experiments/centre_contact_sheet_known_miss.svg` (embedded copy of the generated JPG) (`--known-miss Q05`); the
 submitted letterbox sheet needs no mark.
 
-## Metrics (final run, 30 Dec 2026, letterbox default)
+## Metrics (Stage 1 final run, 30 Dec 2026, letterbox)
 
 <!-- METRICS_TABLE_START -->
 | Item | Value |
@@ -222,7 +388,7 @@ letterbox is tuning on the test set, not a generalisation estimate.
   videos; index → save → fresh load → search round-trip; contact-sheet
   generation, word-wrap and known-miss marking; exact answer schema;
   preprocessing view shapes; temporal-query parsing; sustained-interval
-  hysteresis; search refuses backend mismatch). **10/10 passed** via the
+  hysteresis; search refuses backend mismatch). **17/17 passed** via the
   documented command above.
 - Centre mode reproduces the original Stage 1 answers exactly, confirming
   the refactor (grab()-skip, batched text, explicit backends) did not
@@ -241,5 +407,5 @@ negative queries, temporal reasoning) are for.
 
 ## Data credit
 
-MEVA dataset excerpts — see `CREDIT.txt` (Kitware / IARPA, CC BY 4.0).
+MEVA dataset excerpts — see `CREDIT.txt` and `CREDIT_STAGE2.txt` (Kitware / IARPA, CC BY 4.0).
 Original clips are not redistributed in this repository.
