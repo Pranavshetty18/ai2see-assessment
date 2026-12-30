@@ -1,0 +1,562 @@
+{
+  "model": "openai/clip-vit-base-patch32",
+  "model_revision": "3d74acf9a28c67741b2f4f2ea7635f0aaf6f0268",
+  "backend": "transformers-clip",
+  "device": "cpu",
+  "torch_threads": 2,
+  "preprocess": "zoom",
+  "views_per_frame": 10.96,
+  "views_total": 5261,
+  "views_by_kind": {
+    "full": 480,
+    "grid": 2880,
+    "motion": 1901
+  },
+  "smoothing": true,
+  "temporal_mode": "order",
+  "transition_mode": "auto",
+  "rejection_mode": "auto",
+  "fusion_weight": null,
+  "frames_processed": 480,
+  "index_bytes": 17095988,
+  "embeddings_file_bytes": 10026094,
+  "thumbnails_bytes": 6390415,
+  "indexing_time_s": 822.677,
+  "warm_query_latency_s_for_all_queries": 1.5075,
+  "warm_query_latency_runs_s": [
+    1.5075,
+    1.4936,
+    1.5114
+  ],
+  "warm_query_latency_statistic": "median of 3 warm passes",
+  "latency": {
+    "cold_first_pass_s": 6.2595,
+    "warm_pass_runs_s": [
+      1.5075,
+      1.4936,
+      1.5114
+    ],
+    "warm_pass_median_s": 1.5075,
+    "per_query_median_s": 0.4917,
+    "per_query_p95_s": 0.5717,
+    "per_query_s": {
+      "I01": [
+        0.5235,
+        0.4407,
+        0.4507
+      ],
+      "I02": [
+        0.484,
+        0.4917,
+        0.4817
+      ],
+      "I03": [
+        0.4978,
+        0.561,
+        0.5789
+      ]
+    },
+    "protocol": "1 warm-up pass + 3 timed passes of the full query list; individual queries timed incl. feature extraction and verification; GPU synchronised before timing reads",
+    "caching": "in-process exact-prompt text-embedding cache, index-load cache and median-thumbnail cache persist across passes; verification images are re-embedded every pass; nothing is cached across processes"
+  },
+  "queries": 3,
+  "picks": [
+    {
+      "id": "I01",
+      "video_id": "V2",
+      "time_s": 10.5,
+      "score": 1.9124,
+      "score_raw_full_query": 1.6759,
+      "margin_to_separated_runner_up": 0.0852,
+      "winning_view": {
+        "kind": "motion",
+        "box": [
+          0.0,
+          0.3324,
+          0.2068,
+          0.7
+        ]
+      },
+      "raw_cosine_winning_view": 0.291,
+      "transition": null,
+      "rejection": {
+        "features": {
+          "raw_cosine": 0.291,
+          "contrast_diff": -0.0192,
+          "empty_scene_diff": 0.0032,
+          "blur_drop": 0.0043,
+          "empty_drop": -0.001,
+          "margin": -1.3222,
+          "peak_above_median": 2.6712,
+          "duration_frac": 0.0938,
+          "joint_z": 2.0907,
+          "split_contrast_diff": -0.0371
+        },
+        "swapped_query": "a driver riding between parked cars",
+        "split": [
+          "a cyclist riding",
+          "parked cars"
+        ],
+        "decoys": [
+          "a suitcase between parked cars",
+          "a trolley between parked cars",
+          "a person between parked cars",
+          "nothing between parked cars"
+        ],
+        "subject_lineup_margin": -0.01850837469100952,
+        "deletion_diff": 0.013532698154449463,
+        "context_margin": 0.06771236658096313,
+        "weakest_fact": -0.01850837469100952,
+        "veto_threshold": -0.019,
+        "vetoed": false,
+        "unverified": [
+          "action/order"
+        ],
+        "rejection_score": 0.0491,
+        "threshold": -1.233,
+        "accepted": true
+      },
+      "top5": [
+        {
+          "video_id": "V2",
+          "time_s": 10.5,
+          "score": 1.9124,
+          "winning_kind": "motion",
+          "box": [
+            0.0,
+            0.3324,
+            0.2068,
+            0.7
+          ]
+        },
+        {
+          "video_id": "V2",
+          "time_s": 8.0,
+          "score": 1.8272,
+          "winning_kind": "motion",
+          "box": [
+            0.0,
+            0.3398,
+            0.2568,
+            0.7963
+          ]
+        },
+        {
+          "video_id": "V2",
+          "time_s": 1.5,
+          "score": 1.815,
+          "winning_kind": "grid",
+          "box": [
+            0.3255,
+            0.3796,
+            0.6745,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V2",
+          "time_s": 4.5,
+          "score": 1.7867,
+          "winning_kind": "grid",
+          "box": [
+            0.3255,
+            0.3796,
+            0.6745,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V4",
+          "time_s": 56.0,
+          "score": -Infinity,
+          "winning_kind": "motion",
+          "box": [
+            0.5823,
+            0.2556,
+            0.7385,
+            0.5354
+          ]
+        }
+      ],
+      "direction": null,
+      "temporal": {
+        "target": "a cyclist riding between parked cars",
+        "anchors": [
+          "the bus"
+        ],
+        "when": "before",
+        "event": "appears",
+        "region": null,
+        "chosen_video": "V2",
+        "joint_scores": {
+          "V1": 1.5642,
+          "V2": 7.5395,
+          "V3": 1.268,
+          "V4": 1.0465
+        },
+        "anchor_prominences": [
+          4.3801
+        ],
+        "cutoffs": {
+          "anchor_runs_s": [
+            [
+              14.0,
+              22.5
+            ]
+          ]
+        },
+        "unresolved_anchors": [],
+        "anchor_unresolved": false,
+        "order_unsatisfiable": false,
+        "fallback_reason": null
+      }
+    },
+    {
+      "id": "I02",
+      "video_id": "V1",
+      "time_s": 0.0,
+      "score": -Infinity,
+      "score_raw_full_query": 0.9732,
+      "margin_to_separated_runner_up": NaN,
+      "winning_view": {
+        "kind": "grid",
+        "box": [
+          0.0,
+          0.0,
+          0.349,
+          0.6204
+        ]
+      },
+      "raw_cosine_winning_view": 0.2551,
+      "transition": null,
+      "rejection": {
+        "features": {
+          "raw_cosine": 0.2551,
+          "contrast_diff": 0.0022,
+          "empty_scene_diff": -0.0411,
+          "blur_drop": 0.0827,
+          "empty_drop": 0.0009,
+          "margin": -2.1553,
+          "peak_above_median": 1.8233,
+          "duration_frac": 0.0521,
+          "joint_z": 0.6341,
+          "split_contrast_diff": 0.0059
+        },
+        "swapped_query": "the truck crossing in front of the blue lift",
+        "split": [
+          "the bus crossing",
+          "front of the orange lift"
+        ],
+        "decoys": [
+          "a suitcase in front of the orange lift",
+          "a trolley in front of the orange lift",
+          "a person in front of the orange lift",
+          "nothing in front of the orange lift"
+        ],
+        "subject_lineup_margin": -0.015084713697433472,
+        "deletion_diff": 0.0008881688117980957,
+        "context_margin": 0.017974138259887695,
+        "weakest_fact": -0.015084713697433472,
+        "veto_threshold": -0.019,
+        "vetoed": false,
+        "unverified": [],
+        "rejection_score": 4.4073,
+        "threshold": -1.233,
+        "accepted": true
+      },
+      "top5": [
+        {
+          "video_id": "V1",
+          "time_s": 0.0,
+          "score": -Infinity,
+          "winning_kind": "grid",
+          "box": [
+            0.0,
+            0.0,
+            0.349,
+            0.6204
+          ]
+        },
+        {
+          "video_id": "V1",
+          "time_s": 2.5,
+          "score": -Infinity,
+          "winning_kind": "grid",
+          "box": [
+            0.3255,
+            0.3796,
+            0.6745,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V1",
+          "time_s": 5.0,
+          "score": -Infinity,
+          "winning_kind": "grid",
+          "box": [
+            0.0,
+            0.3796,
+            0.349,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V1",
+          "time_s": 7.5,
+          "score": -Infinity,
+          "winning_kind": "motion",
+          "box": [
+            0.0,
+            0.7204,
+            0.1573,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V1",
+          "time_s": 10.0,
+          "score": -Infinity,
+          "winning_kind": "motion",
+          "box": [
+            0.0,
+            0.7204,
+            0.1573,
+            1.0
+          ]
+        }
+      ],
+      "direction": null,
+      "temporal": {
+        "target": "the bus crossing in front of the orange lift",
+        "anchors": [
+          "the cyclist"
+        ],
+        "when": "after",
+        "event": "gone",
+        "region": null,
+        "chosen_video": "V2",
+        "joint_scores": {
+          "V1": 2.7005,
+          "V2": 7.6379,
+          "V3": 3.4381,
+          "V4": 1.99
+        },
+        "anchor_prominences": [
+          3.7831
+        ],
+        "cutoffs": {
+          "anchor_runs_s": [
+            [
+              55.0,
+              58.5
+            ]
+          ]
+        },
+        "unresolved_anchors": [],
+        "anchor_unresolved": false,
+        "order_unsatisfiable": true,
+        "fallback_reason": "no_frames_satisfy_order"
+      }
+    },
+    {
+      "id": "I03",
+      "video_id": "V2",
+      "time_s": 51.5,
+      "score": 2.9752,
+      "score_raw_full_query": 2.9747,
+      "margin_to_separated_runner_up": 0.7705,
+      "winning_view": {
+        "kind": "grid",
+        "box": [
+          0.3255,
+          0.3796,
+          0.6745,
+          1.0
+        ]
+      },
+      "raw_cosine_winning_view": 0.2827,
+      "transition": null,
+      "rejection": {
+        "features": {
+          "raw_cosine": 0.2827,
+          "contrast_diff": 0.0194,
+          "empty_scene_diff": 0.0429,
+          "blur_drop": 0.0645,
+          "empty_drop": 0.0552,
+          "margin": 0.7705,
+          "peak_above_median": 2.3432,
+          "duration_frac": 0.0333,
+          "joint_z": 1.7525,
+          "split_contrast_diff": 0.0154
+        },
+        "swapped_query": "a cyclist walking right across the foreground",
+        "split": [
+          "a pedestrian walking right",
+          "the foreground"
+        ],
+        "decoys": [
+          "a suitcase across the foreground",
+          "a trolley across the foreground",
+          "a person across the foreground",
+          "nothing across the foreground"
+        ],
+        "subject_lineup_margin": 0.030640512704849243,
+        "deletion_diff": 0.06614309549331665,
+        "context_margin": -0.003832876682281494,
+        "weakest_fact": 0.030640512704849243,
+        "veto_threshold": -0.019,
+        "vetoed": false,
+        "unverified": [
+          "action/order"
+        ],
+        "rejection_score": 0.644,
+        "threshold": -1.233,
+        "accepted": true
+      },
+      "top5": [
+        {
+          "video_id": "V2",
+          "time_s": 51.5,
+          "score": 2.9752,
+          "winning_kind": "grid",
+          "box": [
+            0.3255,
+            0.3796,
+            0.6745,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V2",
+          "time_s": 58.0,
+          "score": 2.2047,
+          "winning_kind": "full",
+          "box": [
+            0.0,
+            0.0,
+            1.0,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V2",
+          "time_s": 49.0,
+          "score": 2.0678,
+          "winning_kind": "full",
+          "box": [
+            0.0,
+            0.0,
+            1.0,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V2",
+          "time_s": 55.5,
+          "score": 1.8813,
+          "winning_kind": "full",
+          "box": [
+            0.0,
+            0.0,
+            1.0,
+            1.0
+          ]
+        },
+        {
+          "video_id": "V2",
+          "time_s": 40.0,
+          "score": 0.5702,
+          "winning_kind": "grid",
+          "box": [
+            0.0,
+            0.0,
+            0.349,
+            0.6204
+          ]
+        }
+      ],
+      "direction": {
+        "wanted": "right",
+        "track": [
+          {
+            "time_s": 49.5,
+            "centroid_x_frac": 0.732
+          },
+          {
+            "time_s": 50.0,
+            "centroid_x_frac": 0.671
+          },
+          {
+            "time_s": 50.5,
+            "centroid_x_frac": 0.609
+          },
+          {
+            "time_s": 51.0,
+            "centroid_x_frac": 0.544
+          },
+          {
+            "time_s": 51.5,
+            "centroid_x_frac": 0.479
+          },
+          {
+            "time_s": 52.0,
+            "centroid_x_frac": 0.414
+          },
+          {
+            "time_s": 52.5,
+            "centroid_x_frac": 0.349
+          },
+          {
+            "time_s": 53.0,
+            "centroid_x_frac": 0.284
+          },
+          {
+            "time_s": 53.5,
+            "centroid_x_frac": 0.216
+          }
+        ],
+        "dx_frac": -0.516,
+        "observed": "left",
+        "consistent": false
+      },
+      "temporal": {
+        "target": "a pedestrian walking right across the foreground",
+        "anchors": [
+          "the bus",
+          "bicycle"
+        ],
+        "when": "after",
+        "event": "gone",
+        "region": "foreground",
+        "chosen_video": "V2",
+        "joint_scores": {
+          "V1": 1.4769,
+          "V2": 3.134,
+          "V3": 1.4148,
+          "V4": 1.5737
+        },
+        "anchor_prominences": [
+          0.0602,
+          0.0449
+        ],
+        "cutoffs": {
+          "anchor_runs_s": [
+            [
+              13.5,
+              22.5
+            ],
+            [
+              30.5,
+              35.5
+            ]
+          ]
+        },
+        "unresolved_anchors": [],
+        "anchor_unresolved": false,
+        "order_unsatisfiable": false,
+        "fallback_reason": null
+      }
+    }
+  ]
+}

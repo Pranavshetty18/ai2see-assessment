@@ -204,3 +204,25 @@ Tests: see Stage 2 refinement (17/17).
   residual, cheap centroid track on motion crops for direction,
   per-video empty reference normalised by view kind, cheaper rejection
   pass near threshold, held-out temporal suite authored before run.
+
+## Stage 4 (30 Dec 2026)
+- Baseline Stage 3 system on all 24 saved experiments/stage4_baseline/
+  (Q21 V2 51.5, Q22 V2 20.5, Q23 V4 30.5 WRONG anchor moment,
+  Q24 V3 54.5). Final: Q23 V4 57.5, others unchanged, Q01-Q20 picks
+  unchanged. Eye-verified full-res.
+- Temporal: suffix/prefix parse, gone/appears/present, foreground
+  region-aware gone (bus run 14-21.5, bicycle 30.5-34.5 in fg views),
+  contrast anchor curves, same-video joint choice, unresolved anchor
+  (Q24 light-blue prom 0.32, peak 10.5s, no cutoff invented).
+  Transition verbs from target only; verify target not anchor/full.
+- Direction: motion-crop centroids jump, optical flow wrong sign at
+  Q24; median-diff centroid track diagnostic only (Q05 dx -0.52,
+  Q24 -0.34, Q03 control rightward).
+- Optimisation bottleneck repeated search: torch threads 4->2
+  (text8 0.87->0.43s) + exact-prompt/index/thumb caches, verification
+  images never cached. Benchmark identical protocol subprocesses:
+  median 1.984->0.487s, p95 2.811->0.590s, passes ~48.9->~11.8s,
+  cache-cold final 30.2s, cold 11.09 vs 15.90s (worse, disclosed).
+  Index 480 frames, 5261 views, 822.7s, 17,094,354 bytes.
+- Defaults now zoom/order/auto/auto; same two commands. Tests 24/24.
+  REPORT.md is the two-page submission report.

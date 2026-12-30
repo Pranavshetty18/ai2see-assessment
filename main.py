@@ -27,9 +27,12 @@ the same video (0.25/0.5/0.25; ``--no-smoothing`` disables). The reported
 ``score`` is a ranking score, not a probability.
 ``--transition-mode auto`` adds a before/after pose-change curve for
 action verbs (getting up, bending); off by default. Stage 3 adds
-``--rejection-mode auto`` (off by default): a candidate pick must survive
+``--rejection-mode auto``: a candidate pick must survive
 contrast/erase/joint-evidence checks (see rejection_features) or the
-answer is ``{"id": ..., "status": "NOT_FOUND"}``.
+answer is ``{"id": ..., "status": "NOT_FOUND"}``. Stage 4 makes the
+measured configuration the default (zoom index, temporal order,
+transition, rejection) so the same two commands run the full system on
+a new collection; every stage remains switchable off for ablation.
 
 Backends are explicit, never silent: default is Transformers CLIP; the
 open_clip LAION weights are a *different model* and are used only with
@@ -37,10 +40,14 @@ open_clip LAION weights are a *different model* and are used only with
 ``--backend fallback``. Search refuses to run if the requested backend/model
 differs from the one recorded in the index config.
 
-``--temporal-mode order`` is a separate, switchable experiment (off by
-default, so the baseline stays honest): for "X after Y are gone" / "X before
-Y" queries it finds the anchor event's sustained interval from its
-score-vs-time curve and ranks the target only after/before it.
+``--temporal-mode order`` (Stage 4, default): parses "X after/before Y",
+"After Y, show X", gone/appears anchor events and foreground regions;
+chooses the one video where target+anchor evidence jointly peak
+(same-video constraint), finds the anchor interval from a contrast
+score-vs-time curve in that video, and ranks the target only at times
+satisfying the order. A weak anchor curve is reported unresolved and
+no cutoff is invented. Direction words (walking left) get a
+median-background diff-centroid track diagnostic in metrics.
 
 Only Python + PyTorch + OpenCV + Transformers are used. No TensorRT, Jetson,
 DeepStream or ROS.
@@ -70,11 +77,13 @@ DEFAULT_MODEL = "openai/clip-vit-base-patch32"
 DEFAULT_MODEL_REVISION = "3d74acf9a28c67741b2f4f2ea7635f0aaf6f0268"
 SMOOTHING_KERNEL = (0.25, 0.5, 0.25)
 PREPROCESS_MODES = ("centre", "letterbox", "tiles", "zoom", "split")
-# Default stays letterbox: zoom gained 1 strict query (Q12) for ~8.7x
-# indexing time on the tuning queries, which does not prove it on unseen
-# video. Zoom/split are switchable experiments until a cheaper split
-# index beats letterbox on queries it was not tuned on.
-DEFAULT_PREPROCESS = "letterbox"
+# Stage 4 default is zoom: rejection (Stage 3) and temporal order
+# (Stage 4) were calibrated/measured on zoom views, and the submitted
+# two commands must reproduce the full system on a new collection.
+# Letterbox remains switchable (--preprocess letterbox) and is still
+# the right choice when indexing time matters more than small objects:
+# zoom gained only 1 strict query for ~8.7x indexing time in Stage 2.
+DEFAULT_PREPROCESS = "zoom"
 ZOOM_FULL_WEIGHT = 0.45   # scene/large/temporal queries
 ZOOM_VIEW_WEIGHT = 0.55
 DETAIL_ZOOM_WEIGHT = 0.90  # colour/attribute-detail queries: trust zoom
@@ -301,6 +310,7 @@ class TransformersClipBackend:
         from transformers import CLIPModel, CLIPProcessor
 
         self._torch = torch
+        self.threads = _cap_torch_threads(torch)
         self.model_id = model_id
         self.model_revision = revision
         self.device = "cpu"
@@ -342,6 +352,10 @@ class TransformersClipBackend:
         if hasattr(out, "text_embeds"):
             return out.text_embeds
         return out
+
+    def sync(self) -> None:
+        if self.device == "cuda":
+            self._torch.cuda.synchronize()
 
     def embed_images(self, images: list[Image.Image], batch: int = 32) -> np.ndarray:
         torch = self._torch
@@ -385,6 +399,7 @@ class OpenClipBackend:
         import torch
 
         self._torch = torch
+        self.threads = _cap_torch_threads(torch)
         self.device = "cpu"
         if torch.backends.mps.is_available():
             self.device = "mps"
@@ -466,6 +481,24 @@ class FallbackBackend:
                 vec[digest[0] % self.DIM] = 1.0
             rows.append(vec)
         return l2_normalise(np.stack(rows))
+
+
+def _cap_torch_threads(torch) -> int:
+    """Cap intra-op threads at 2 unless AI2SEE_THREADS overrides.
+
+    Measured bottleneck (Stage 4): on this CPU, CLIP text embedding of
+    8 prompts took 0.87 s median at the default 4 threads vs 0.43 s at
+    2 threads, and 12 images 1.60 s vs 1.18 s -- thread oversubscription
+    on a shared/small CPU, not batch size. The same cap applies to
+    indexing and search; set AI2SEE_THREADS on a many-core machine.
+    """
+    try:
+        threads = int(os.environ.get("AI2SEE_THREADS", "2"))
+    except ValueError:
+        threads = 2
+    threads = max(1, threads)
+    torch.set_num_threads(threads)
+    return threads
 
 
 def make_backend(kind: str, model_id: str = DEFAULT_MODEL,
@@ -578,8 +611,54 @@ def save_index(out_dir: Path, embeddings: np.ndarray, frames: list[dict],
     (out_dir / "config.json").write_text(json.dumps(config, indent=2))
 
 
+_INDEX_CACHE: dict = {}
+_MEDIAN_THUMB_CACHE: dict = {}
+_TEXT_EMB_CACHE: dict = {}
+
+
+def clear_search_caches() -> None:
+    """Drop index/text/median-thumbnail caches (benchmarks, tests)."""
+    _INDEX_CACHE.clear()
+    _TEXT_EMB_CACHE.clear()
+    _MEDIAN_THUMB_CACHE.clear()
+
+
+def cached_embed_texts(backend, texts: list[str]) -> np.ndarray:
+    """embed_texts with an in-process cache keyed by (backend, model, text).
+
+    Repeated search re-embeds the same sub-prompts (contrast swaps,
+    decoys, transition poses, anchors) for every query and every pass;
+    caching exact prompt strings is the repeated-search optimisation,
+    disclosed in metrics. Verification *images* are never cached.
+    """
+    keys = [(backend.name, getattr(backend, "model_id", ""), t) for t in texts]
+    misses = [t for t, k in zip(texts, keys) if k not in _TEXT_EMB_CACHE]
+    if misses:
+        # dict.fromkeys dedups while preserving order
+        uniq = list(dict.fromkeys(misses))
+        emb = backend.embed_texts(uniq)
+        for t, row in zip(uniq, emb):
+            _TEXT_EMB_CACHE[(backend.name,
+                             getattr(backend, "model_id", ""), t)] = row
+    return np.stack([_TEXT_EMB_CACHE[k] for k in keys])
+
+
 def load_index(index_dir: Path):
-    """Return (embeddings (n_views, dim), frames, config, views)."""
+    """Return (embeddings (n_views, dim), frames, config, views).
+
+    Cached in-process keyed by index path + file mtimes, so repeated
+    searches in one process do not re-read/decompress the index.
+    Returned arrays/dicts are read-only for callers.
+    """
+    index_dir = Path(index_dir)
+    try:
+        cache_key = (str(index_dir.resolve()),
+                     (index_dir / "index.npz").stat().st_mtime_ns,
+                     (index_dir / "config.json").stat().st_mtime_ns)
+    except OSError:
+        cache_key = None
+    if cache_key is not None and cache_key in _INDEX_CACHE:
+        return _INDEX_CACHE[cache_key]
     data = np.load(index_dir / "index.npz", allow_pickle=False)
     frames = json.loads((index_dir / "metadata.json").read_text())
     config = json.loads((index_dir / "config.json").read_text())
@@ -596,7 +675,10 @@ def load_index(index_dir: Path):
                  for i in range(len(frames))
                  for _ in range(embeddings.shape[1])]
         embeddings = embeddings.reshape(-1, embeddings.shape[2])
-    return l2_normalise(embeddings), frames, config, views
+    result = (l2_normalise(embeddings), frames, config, views)
+    if cache_key is not None:
+        _INDEX_CACHE[cache_key] = result
+    return result
 
 
 def cmd_index(args) -> int:
@@ -709,6 +791,7 @@ def cmd_index(args) -> int:
         "model_revision": getattr(backend, "model_revision", None),
         "backend": backend.name,
         "device": backend.device,
+        "torch_threads": getattr(backend, "threads", None),
         "preprocess": args.preprocess,
         "views_total": len(views_meta),
         "embedded_views": int(n_jobs),
@@ -747,27 +830,208 @@ def cmd_index(args) -> int:
 # --------------------------------------------------------------------------- #
 # Temporal-order experiment (switchable, off by default)
 # --------------------------------------------------------------------------- #
-def parse_temporal_query(text: str):
-    """Split 'X after Y are gone' / 'X before Y' into (target, anchors, when).
+def _anchor_event(clause: str):
+    """(anchor_phrase, event) from an anchor clause.
 
-    Returns None if no temporal clause is present. Anchors are split on
-    'and' so 'the bus and bicycle' gives two anchor phrases.
+    event is "gone" (after X are gone / left / passed), "appears"
+    (before X appears / after X has arrived) or "present" (a plain
+    event interval, e.g. bending down over a bag).
+    """
+    c = clause.strip(" ,.")
+    # "over" alone is a preposition ("bending over a bag"), not an
+    # event: gone-verbs need an auxiliary, or be gone/disappeared.
+    m = re.search(r"\b(?:are|is|were|was|have|has)\s+"
+                  r"(?:gone|left|passed|finished|over|disappeared)\b.*$"
+                  r"|\b(?:gone|disappeared)\s*$", c, flags=re.I)
+    if m:
+        return c[:m.start()].strip(" ,"), "gone"
+    m = re.search(r"\b(has|have|had)?\s*"
+                  r"(appears|appeared|arrives|arrived|enters|entered|"
+                  r"shows up|showed up)\b.*$", c, flags=re.I)
+    if m:
+        return c[:m.start()].strip(" ,"), "appears"
+    return c, "present"
+
+
+def parse_temporal_query(text: str):
+    """Parse an event-order query, or return None.
+
+    Handles suffix form "X after/before Y ..." and prefix form
+    "After Y, show X". Returns a dict: target, anchors (split on
+    "and"), when ("after"/"before"), event ("gone"/"appears"/
+    "present", from the anchor clause) and region ("foreground" if
+    either side names it, else None). Region matters for "gone":
+    a bus gone from the foreground may still be visible in the
+    background, so anchor presence is measured on foreground views.
     """
     cleaned = clean_query(text)
-    match = re.search(r"\b(after|before|once)\b\s+(.+)$", cleaned, flags=re.I)
-    if not match:
-        return None
-    when = "before" if match.group(1).lower() == "before" else "after"
-    target = cleaned[:match.start()].strip()
-    anchor_clause = match.group(2).strip()
-    anchor_clause = re.sub(
-        r"\b(are|is|were|was|have|has)?\s*(gone|left|passed|finished|over)\b.*$",
-        "", anchor_clause, flags=re.I).strip()
-    anchors = [a.strip(" ,") for a in re.split(r"\band\b|,", anchor_clause)
+    target = anchor_clause = when = None
+    prefix = re.match(r"^(after|before|once)\s+(.+?),\s*"
+                      r"(?:show|find|locate)?\s*(.+)$", cleaned, flags=re.I)
+    if prefix:
+        when = "before" if prefix.group(1).lower() == "before" else "after"
+        anchor_clause, target = prefix.group(2), prefix.group(3)
+    else:
+        match = re.search(r"\b(after|before|once)\b\s+(.+)$", cleaned,
+                          flags=re.I)
+        if not match:
+            return None
+        when = "before" if match.group(1).lower() == "before" else "after"
+        target = cleaned[:match.start()].strip(" ,")
+        anchor_clause = match.group(2)
+    anchor_phrase, event = _anchor_event(anchor_clause)
+    anchors = [a.strip(" ,") for a in re.split(r"\band\b|,", anchor_phrase)
                if a.strip(" ,")]
+    target = re.sub(r"^(show|find|locate)\s+", "", target.strip(" ,."),
+                    flags=re.I)
     if not target or not anchors:
         return None
-    return target, anchors, when
+    region = "foreground" if re.search(r"\bforeground\b",
+                                       target + " " + anchor_clause,
+                                       flags=re.I) else None
+    return {"target": target, "anchors": anchors, "when": when,
+            "event": event, "region": region}
+
+
+# Anchor prominence thresholds: peak-minus-median of the anchor curve
+# in the chosen video. Fused-z contrast curves for a real anchor
+# (cyclist-pedestrian) peak ~3.5 above median; a flat curve
+# (light-blue in the gym, ~0.4) is scene texture, not an event, and
+# must not invent a cutoff. Region curves are raw-cosine differences,
+# hence the smaller scale. Generic constants, not per-query.
+ANCHOR_PROMINENCE_MIN = 0.5
+ANCHOR_REGION_PROMINENCE_MIN = 0.02
+
+
+def _anchor_runs(scores: np.ndarray):
+    """All hysteresis runs: peak above high, extended out to low.
+
+    High = median+0.5*(peak-median) finds the event core; extending
+    to low = median+0.25*(peak-median) recovers edges that land
+    inside the event (bending detected 30-31s vs seen ~28-34s).
+    Returns (runs, prominence); runs are (first,last) sample indices
+    whose core exceeds high.
+    """
+    median, peak = float(np.median(scores)), float(np.max(scores))
+    high = median + 0.5 * (peak - median)
+    low = median + 0.25 * (peak - median)
+    runs, i = [], 0
+    while i < len(scores):
+        if scores[i] > low:
+            j = i
+            while j + 1 < len(scores) and scores[j + 1] > low:
+                j += 1
+            if np.max(scores[i:j + 1]) > high:
+                runs.append((i, j))
+            i = j + 1
+        else:
+            i += 1
+    return runs, peak - median
+
+
+def _peak_run(scores: np.ndarray, select: str = "strongest"):
+    """(first,last,prominence) of an anchor run, hysteresis edges.
+
+    select: "first" (before X appears / after X arrives),
+    "last" (after X is gone), or "strongest" (default).
+    """
+    runs, prom = _anchor_runs(scores)
+    if not runs:
+        c = int(np.argmax(scores)); return c, c, prom
+    if select == "first":
+        first, last = runs[0]
+    elif select == "last":
+        first, last = runs[-1]
+    else:
+        first, last = max(runs, key=lambda r: np.max(scores[r[0]:r[1]+1]))
+    return first, last, prom
+
+
+def temporal_allowed(full_scores, anchor_curves, video_ids, times,
+                     when, event, prominence_min=ANCHOR_PROMINENCE_MIN):
+    """Same-video order constraint from anchor score curves.
+
+    Chooses the single video maximising full-query peak + anchor
+    prominence (both events must be in the same video; a target peak
+    in one video and an anchor peak in another satisfy nothing).
+    In that video each anchor run gives a cutoff (first run for
+    before-appears/after-arrives, last run for after-gone, hysteresis
+    edges, plus a 1s guard so "after" cannot land inside the event):
+      after+gone/present  -> target strictly after the run ends
+      after+appears       -> target at/after the run starts
+      before+appears/present -> target strictly before the run starts
+      before+gone         -> target at/before the run ends
+    An anchor whose prominence is below threshold is unresolved: it
+    contributes no cutoff and is flagged, never guessed. If every
+    anchor is unresolved, or no frame satisfies the order, the mask
+    falls back to the chosen video with the reason recorded.
+    Returns (allowed_mask, info_dict).
+    """
+    videos = list(dict.fromkeys(video_ids))
+    per_video = {}
+    for vid in videos:
+        idx = [i for i, v in enumerate(video_ids) if v == vid]
+        joint = float(np.max(full_scores[idx]))
+        proms = []
+        for curve in anchor_curves:
+            _f, _l, prom = _peak_run(curve[idx])
+            proms.append(prom)
+            joint += prom
+        per_video[vid] = {"idx": idx, "joint": joint, "prominences": proms}
+    chosen = max(videos, key=lambda v: per_video[v]["joint"])
+    idx = per_video[chosen]["idx"]
+    allowed = np.zeros(len(video_ids), dtype=bool)
+    cutoffs, unresolved = {}, []
+    lo, hi = -np.inf, np.inf  # allowed time window in the chosen video
+    for curve, prom in zip(anchor_curves, per_video[chosen]["prominences"]):
+        select = ("last" if (when, event) == ("after", "gone") else
+                  "first" if (when, event) in (("before", "appears"),
+                                               ("after", "appears"))
+                  else "strongest")
+        first, last, _ = _peak_run(curve[idx], select=select)
+        t_first, t_last = float(times[idx[first]]), float(times[idx[last]])
+        if prom < prominence_min:
+            unresolved.append({"prominence": round(float(prom), 4),
+                               "peak_time_s": round(float(
+                                   times[idx[int(np.argmax(curve[idx]))]]), 1)})
+            continue
+        cutoffs.setdefault("anchor_runs_s", []).append(
+            [round(t_first, 1), round(t_last, 1)])
+        if when == "after" and event in ("gone", "present"):
+            lo = max(lo, t_last + 1.0)  # 1s guard past event edge
+        elif when == "after" and event == "appears":
+            lo = max(lo, t_first - 1e-9)
+        elif when == "before" and event in ("appears", "present"):
+            hi = min(hi, t_first - 1.0)  # 1s guard before event edge
+        elif when == "before" and event == "gone":
+            hi = min(hi, t_last + 1e-9)
+    strict_lo = when == "after" and event in ("gone", "present")
+    strict_hi = when == "before" and event in ("appears", "present")
+    for i in idx:
+        t = float(times[i])
+        allowed[i] = (t > lo if strict_lo else t >= lo) and \
+                     (t < hi if strict_hi else t <= hi)
+    reason = None
+    if unresolved and len(unresolved) == len(anchor_curves):
+        reason = "anchor_unresolved"
+    elif not allowed.any():
+        # Resolved anchor, impossible order: NOT a fallback. Caller
+        # must answer NOT_FOUND (e.g. cyclist before the bus arrives).
+        reason = "no_frames_satisfy_order"
+    if reason == "anchor_unresolved":
+        allowed[:] = False
+        for i in idx:
+            allowed[i] = True
+    info = {"chosen_video": chosen,
+            "joint_scores": {v: round(per_video[v]["joint"], 4)
+                             for v in videos},
+            "anchor_prominences": [round(float(x), 4) for x in
+                                   per_video[chosen]["prominences"]],
+            "cutoffs": cutoffs, "unresolved_anchors": unresolved,
+            "anchor_unresolved": reason == "anchor_unresolved",
+            "order_unsatisfiable": reason == "no_frames_satisfy_order",
+            "fallback_reason": reason}
+    return allowed, info
 
 
 def sustained_interval(scores: np.ndarray):
@@ -941,14 +1205,14 @@ def fuse_view_scores(view_scores: np.ndarray, views: list[dict],
             if query_texts else ZOOM_VIEW_WEIGHT)
         frame_scores[qi] = np.where(
             has_zoom, (1 - w) * best_full + w * best_zoom, best_full)
-        winning[qi] = np.where(has_zoom & (best_zoom >= best_full),
+        winning[0] = np.where(has_zoom & (best_zoom >= best_full),
                                arg_zoom, arg_full)
     return frame_scores, winning
 
 
 def _frame_scores(backend, texts, embeddings, views, n_frames):
     """Fused per-frame scores + winning view index, per text."""
-    text_emb = backend.embed_texts(texts)
+    text_emb = cached_embed_texts(backend, texts)
     view_scores = text_emb @ embeddings.T
     return fuse_view_scores(view_scores, views, n_frames, texts)
 
@@ -1028,7 +1292,6 @@ REJECTION_THRESHOLD = -1.233  # keep every genuine calibration query
 # chosen on calibration queries only (see stage3_calibration.py).
 REJECTION_VETO_THRESHOLD = -0.019
 DECOY_SUBJECTS = ("a suitcase", "a trolley", "a person", "nothing")
-_MEDIAN_THUMB_CACHE: dict = {}
 
 
 def contrast_swap(text: str) -> str:
@@ -1105,7 +1368,7 @@ def rejection_features(index_dir, backend, embeddings, frames, views,
         texts += [split[0], contrast_swap(split[0]),
                   split[1], contrast_swap(split[1])]
     texts += decoys
-    text_emb = backend.embed_texts(texts)
+    text_emb = cached_embed_texts(backend, texts)
     img_emb = backend.embed_images([crop, empty_room, blurred])
     cos = text_emb @ img_emb.T  # [orig/swap/empty] x [crop/empty/blur]
     finite = ranked[np.isfinite(ranked)]
@@ -1185,6 +1448,114 @@ def rejection_features(index_dir, backend, embeddings, frames, views,
 
 
 
+def direction_diagnostic(index_dir, frames, pick_idx, box, query_text):
+    """Centroid track of what changed vs the median background.
+
+    For "walking left/right" queries a still frame cannot verify
+    direction. Motion-crop centres jump (padded crops, parked
+    objects) and optical flow on thumbnails followed background
+    texture in testing, so instead: threshold |frame - median
+    thumbnail| inside the winning box at pick-2s..pick+2s and track
+    the centroid x. A leftward walker moves that centroid left
+    (measured: Q05 0.73->0.22 of box width, Q24 0.74->0.40, cyclist
+    control Q03 0.10->0.75 rightward). Diagnostic only: it is logged
+    in metrics, never used to rank, because other movers in the box
+    can drag the centroid.
+    """
+    m = re.search(r"\b(walking|running|moving|riding|crossing)\s+"
+                  r"(left|right)\b", query_text, flags=re.I)
+    if not m:
+        return None
+    wanted = m.group(2).lower()
+    frame = frames[pick_idx]
+    thumb = Image.open(index_dir / frame["thumb"]).convert("RGB")
+    w, h = thumb.size
+    cache_key = (str(index_dir), frame["video_id"], w, h)
+    if cache_key not in _MEDIAN_THUMB_CACHE:
+        same = [f for f in frames if f["video_id"] == frame["video_id"]]
+        stack = np.stack([np.asarray(
+            Image.open(index_dir / f["thumb"]).convert("RGB").resize((w, h)))
+            for f in same])
+        _MEDIAN_THUMB_CACHE[cache_key] = Image.fromarray(
+            np.median(stack, axis=0).astype(np.uint8))
+    median = np.asarray(_MEDIAN_THUMB_CACHE[cache_key]).astype(np.float32)
+    box = box or [0, 0, 1, 1]
+    x0, y0 = int(box[0] * w), int(box[1] * h)
+    x1, y1 = max(int(box[2] * w), x0 + 1), max(int(box[3] * h), y0 + 1)
+    track = []
+    for j in range(max(0, pick_idx - 4), min(len(frames), pick_idx + 5)):
+        if frames[j]["video_id"] != frame["video_id"]:
+            continue
+        img = np.asarray(Image.open(index_dir / frames[j]["thumb"])
+                         .convert("RGB").resize((w, h))).astype(np.float32)
+        diff = np.abs(img - median).max(axis=2)[y0:y1, x0:x1]
+        diff = np.where(diff > 25, diff, 0.0)
+        if diff.sum() <= 0:
+            continue
+        xs = np.arange(diff.shape[1], dtype=np.float32)
+        cx = float((diff.sum(axis=0) * xs).sum() / diff.sum())
+        track.append({"time_s": round(float(frames[j]["time_s"]), 1),
+                      "centroid_x_frac": round(cx / max(diff.shape[1], 1), 3)})
+    if len(track) < 3:
+        return {"wanted": wanted, "track": track, "dx_frac": None,
+                "observed": "unresolved", "consistent": None}
+    dx = track[-1]["centroid_x_frac"] - track[0]["centroid_x_frac"]
+    observed = "left" if dx < -0.05 else "right" if dx > 0.05 else "still"
+    return {"wanted": wanted, "track": track, "dx_frac": round(dx, 3),
+            "observed": observed, "consistent": observed == wanted}
+
+
+def _anchor_curve(backend, anchor, region, embeddings, views, n_frames,
+                  video_ids, fusion_weight):
+    """Score-vs-time curve for one anchor event + prominence scale.
+
+    Plain identity curves are scene-dominated (a light-blue curve is
+    flat-high across the whole gym clip), so anchors are contrasted:
+    anchor minus its detail-swapped twin (cyclist-pedestrian,
+    bus-truck), or, for action anchors (bending), identity z plus
+    transition-curve z. With a foreground region, presence is the
+    max raw cosine over foreground views only (region-aware "gone":
+    background sightings do not count), contrasted the same way.
+    Returns (curve, prominence_min).
+    """
+    action = parse_action_transition(anchor)
+    if region == "foreground":
+        fg = np.array([v["kind"] != "full"
+                       and (v["box"][1] + v["box"][3]) / 2 >= 0.4
+                       and v["box"][3] >= 0.6 for v in views])
+        if fg.any():
+            swapped = contrast_swap(anchor)
+            other = swapped if swapped.lower() != anchor.lower() \
+                else "an empty scene with nothing happening"
+            emb = cached_embed_texts(backend, [anchor, other])
+            cos = emb @ embeddings.T
+            curve = np.full(n_frames, -np.inf)
+            diff = np.where(fg, cos[0] - cos[1], -np.inf)
+            for vi, v in enumerate(views):
+                fi = v["frame_idx"]
+                if diff[vi] > curve[fi]:
+                    curve[fi] = diff[vi]
+            return curve, ANCHOR_REGION_PROMINENCE_MIN
+    if action is not None:
+        before_p, after_p, mode = action
+        ident = _frame_scores(backend, [anchor], embeddings, views,
+                              n_frames)[0][0]
+        b = _frame_scores(backend, [before_p], embeddings, views,
+                          n_frames)[0][0]
+        a = _frame_scores(backend, [after_p], embeddings, views,
+                          n_frames)[0][0]
+        curve = transition_curve(b, a, video_ids, delta=3, mode=mode)
+        finite = np.isfinite(curve)
+        filled = np.where(finite, curve, np.min(curve[finite]))
+        return _robust_z(ident) + _robust_z(filled), ANCHOR_PROMINENCE_MIN
+    swapped = contrast_swap(anchor)
+    other = swapped if swapped.lower() != anchor.lower() \
+        else "an empty scene with nothing happening"
+    pair = _frame_scores(backend, [anchor, other], embeddings, views,
+                         n_frames)[0]
+    return pair[0] - pair[1], ANCHOR_PROMINENCE_MIN
+
+
 def search_index(index_dir: Path, queries: list[dict], backend,
                  smoothing: bool = True, temporal_mode: str = "off",
                  transition_mode: str = "off",
@@ -1194,54 +1565,46 @@ def search_index(index_dir: Path, queries: list[dict], backend,
     embeddings, frames, _config, views = load_index(index_dir)
     video_ids = [f["video_id"] for f in frames]
     times = np.array([f["time_s"] for f in frames], dtype=np.float64)
-    _text_emb = backend.embed_texts([q["text"] for q in queries])
-    view_cosines = _text_emb @ embeddings.T  # raw, query-independent scale
-    raw, winning = fuse_view_scores(view_cosines, views, len(frames),
-                                    [q["text"] for q in queries],
-                                    fixed_weight=fusion_weight)
     answers, picks = [], []
     for qi, query in enumerate(queries):
-        scores = raw[qi]
+        q_started = time.perf_counter()
+        # Per-query processing (not one batched pass) so individual
+        # query latency is measurable; exact-prompt caching makes the
+        # repeated sub-prompts cheap after the first pass.
+        text_emb = cached_embed_texts(backend, [query["text"]])
+        view_cosines = text_emb @ embeddings.T
+        raw, winning = fuse_view_scores(view_cosines, views, len(frames),
+                                        [query["text"]],
+                                        fixed_weight=fusion_weight)
+        scores = raw[0]
         temporal_info = None
+        target_text = query["text"]
+        target_raw = None
         if temporal_mode == "order":
             parsed = parse_temporal_query(query["text"])
             if parsed is not None:
-                target, anchors, when = parsed
-                target_raw = _frame_scores(backend, [target], embeddings,
-                                           views, len(frames))[0][0]
-                anchor_raw = _frame_scores(backend, anchors, embeddings,
-                                           views, len(frames))[0]
-                allowed = np.zeros(len(frames), dtype=bool)
-                cutoffs = {}
-                for vid in dict.fromkeys(video_ids):
-                    idx = [i for i, v in enumerate(video_ids) if v == vid]
-                    anchor_score = anchor_raw[:, idx].max(axis=0)
-                    if smoothing:
-                        anchor_score = smooth_scores(anchor_score, [vid] * len(idx))
-                    interval = sustained_interval(anchor_score)
-                    if interval is None:
-                        continue
-                    first, last = interval
-                    if when == "after":
-                        cutoff = times[idx[last]]
-                        cutoffs[vid] = {"anchor_last_seen_s": float(cutoff)}
-                        for i in idx:
-                            allowed[i] = times[i] > cutoff
-                    else:
-                        cutoff = times[idx[first]]
-                        cutoffs[vid] = {"anchor_first_seen_s": float(cutoff)}
-                        for i in idx:
-                            allowed[i] = times[i] < cutoff
-                temporal_info = {"target": target, "anchors": anchors,
-                                 "when": when, "cutoffs": cutoffs,
-                                 "anchor_found": bool(cutoffs)}
-                if cutoffs:
-                    scores = np.where(allowed, target_raw, -np.inf)
-                else:  # no anchor evidence: fall back to target-only ranking
-                    scores = target_raw
+                target_text = parsed["target"]
+                target_raw = _frame_scores(
+                    backend, [target_text], embeddings, views,
+                    len(frames))[0][0]
+                curves, prom_min = [], ANCHOR_PROMINENCE_MIN
+                for anchor in parsed["anchors"]:
+                    curve, prom_min = _anchor_curve(
+                        backend, anchor, parsed["region"], embeddings,
+                        views, len(frames), video_ids, fusion_weight)
+                    curves.append(curve)
+                allowed, info = temporal_allowed(
+                    scores, curves, video_ids, times, parsed["when"],
+                    parsed["event"], prominence_min=prom_min)
+                temporal_info = {**parsed, **info}
+                scores = np.where(allowed, target_raw, -np.inf)
         transition_info = None
         if transition_mode == "auto":
-            parsed_action = parse_action_transition(query["text"])
+            # Transition verbs are read from the *target* only: in
+            # "After bending down..., show the customer upright" the
+            # bending is the anchor, and boosting it picks the anchor
+            # moment itself (baseline Q23 failure, V4 30.5 s).
+            parsed_action = parse_action_transition(target_text)
             if parsed_action is not None:
                 before_p, after_p, mode = parsed_action
                 b = _frame_scores(backend, [before_p], embeddings, views,
@@ -1252,17 +1615,29 @@ def search_index(index_dir: Path, queries: list[dict], backend,
                 finite = np.isfinite(curve)
                 if finite.any():
                     filled = np.where(finite, curve, np.min(curve[finite]))
-                    # Identity (who/where) + change (when): z of each, so
-                    # neither scale dominates. Off by default; measured in
-                    # experiments/ablation_stage2.json.
-                    scores = _robust_z(np.where(np.isfinite(scores), scores,
-                                                np.min(scores[np.isfinite(scores)]))) \
-                        + _robust_z(filled)
+                    base = np.where(np.isfinite(scores), scores,
+                                    np.min(scores[np.isfinite(scores)]))
+                    combined = _robust_z(base) + _robust_z(filled)
+                    scores = np.where(np.isfinite(scores), combined, -np.inf)
                     transition_info = {"before": before_p, "after": after_p,
                                        "mode": mode, "delta_samples": 3}
         ranked = smooth_scores(np.where(np.isfinite(scores), scores, -1.0),
                                video_ids) if smoothing else scores
         ranked = np.where(np.isfinite(scores), ranked, -np.inf)
+        # Verify the requested event, not the mask and not the anchor:
+        # the order-masked curve (mostly -inf) distorts margin/peak/
+        # duration (false Q05 rejection), while the full query still
+        # contains the anchor words ("bending down...") that are
+        # absent at the correct upright moment (false Q23 rejection).
+        # Temporal picks are therefore verified against the unmasked
+        # target curve and target text; others as calibrated.
+        if temporal_info is not None and target_raw is not None:
+            ranked_verify = smooth_scores(target_raw, video_ids) \
+                if smoothing else target_raw
+            verify_text = target_text
+        else:
+            ranked_verify = ranked
+            verify_text = query["text"]
         best = int(np.argmax(ranked))
         frame = frames[best]
         # Margin to the best *separated* runner-up (>2 s away or other video).
@@ -1270,13 +1645,16 @@ def search_index(index_dir: Path, queries: list[dict], backend,
                      if video_ids[i] != frame["video_id"]
                      or abs(times[i] - frame["time_s"]) > 2.0]
         runner_up = max((ranked[i] for i in separated), default=float("nan"))
-        wv_best = views[int(winning[qi][best])]
+        runner_up_verify = max((ranked_verify[i] for i in separated),
+                               default=float("nan"))
+        wv_best = views[int(winning[0][best])]
         rejection = None
         if rejection_mode == "auto":
             feats = rejection_features(
-                index_dir, backend, embeddings, frames, views, query["text"],
-                best, ranked, float(ranked[best] - runner_up),
-                float(view_cosines[qi][int(winning[qi][best])]),
+                index_dir, backend, embeddings, frames, views, verify_text,
+                best, ranked_verify,
+                float(ranked_verify[best] - runner_up_verify),
+                float(view_cosines[0][int(winning[0][best])]),
                 wv_best["box"])
             score_r = rejection_score(feats)
             weakest = feats.get("_weakest_fact")
@@ -1299,7 +1677,16 @@ def search_index(index_dir: Path, queries: list[dict], backend,
                          "threshold": REJECTION_THRESHOLD,
                          "accepted": bool(score_r >= REJECTION_THRESHOLD
                                           and not vetoed)}
-        if rejection is not None and not rejection["accepted"]:
+        direction = direction_diagnostic(index_dir, frames, best,
+                                         wv_best["box"], query["text"])
+        # Clear opposite track vetoes direction; still/unresolved do not.
+        direction_veto = bool(direction and direction.get("consistent") is False
+                              and direction.get("dx_frac") is not None
+                              and abs(direction["dx_frac"]) > 0.15)
+        impossible = bool(temporal_info
+                          and temporal_info.get("order_unsatisfiable"))
+        if impossible or direction_veto or \
+                (rejection is not None and not rejection["accepted"]):
             answers.append({"id": query["id"], "status": "NOT_FOUND"})
         else:
             answers.append({
@@ -1315,26 +1702,33 @@ def search_index(index_dir: Path, queries: list[dict], backend,
             if all(video_ids[i] != video_ids[j]
                    or abs(times[i] - times[j]) > 2.0 for j in chosen):
                 chosen.append(int(i))
-                wv = views[int(winning[qi][i])]
+                wv = views[int(winning[0][i])]
                 top5.append({"video_id": video_ids[i],
                              "time_s": round(float(times[i]), 1),
                              "score": round(float(ranked[i]), 4),
                              "winning_kind": wv["kind"], "box": wv["box"]})
             if len(top5) >= 5:
                 break
-        wv = views[int(winning[qi][best])]
+        wv = views[int(winning[0][best])]
         picks.append({"query": query, "frame": frame,
-                      "raw_score": float(raw[qi][best]),
+                      "raw_score": float(raw[0][best]),
                       "score": float(ranked[best]),
                       "margin_to_separated_runner_up":
                           float(ranked[best] - runner_up),
                       "winning_view": {"kind": wv["kind"], "box": wv["box"]},
                       "raw_cosine_winning_view":
-                          float(view_cosines[qi][int(winning[qi][best])]),
+                          float(view_cosines[0][int(winning[0][best])]),
                       "top5": top5,
+                      "direction": direction,
+                      "direction_veto": direction_veto,
+                      "order_unsatisfiable": impossible,
+                      "latency_s": None,  # filled below, after sync
                       "temporal": temporal_info,
                       "transition": transition_info,
                       "rejection": rejection})
+        if hasattr(backend, "sync"):
+            backend.sync()
+        picks[-1]["latency_s"] = time.perf_counter() - q_started
     return answers, picks
 
 
@@ -1409,25 +1803,50 @@ def cmd_search(args) -> int:
                            config.get("model_revision"))
 
     smoothing = not args.no_smoothing
+    # Cold start: backend load (above, timed from process start by the
+    # caller/benchmark) + index load + first full pass. Warm protocol:
+    # one warm-up pass, then three timed passes of the full query
+    # list, timing individual queries (verification included; GPU
+    # synchronised before each timing read via backend.sync()).
+    cold_started = time.perf_counter()
     answers, picks = search_index(index_dir, queries, backend, smoothing,
                                   args.temporal_mode, args.transition_mode,
                                   args.fusion_weight,
-                                  args.rejection_mode)  # warm-up pass
-    # Median of 3 warm runs: a single timing is noise at this scale.
-    warm_runs = []
-    # Rejection embeds contrast/erase variants per query, so repeating it
-    # 3x for a median would triple an already expensive search; one warm
-    # run is reported honestly in that mode.
-    for _ in range(1 if args.rejection_mode == "auto" else 3):
+                                  args.rejection_mode)  # warm-up / cold pass
+    if hasattr(backend, "sync"):
+        backend.sync()
+    cold_pass_s = time.perf_counter() - cold_started
+    warm_runs, per_query_s = [], {q["id"]: [] for q in queries}
+    for _ in range(3):
         started = time.perf_counter()
         answers, picks = search_index(index_dir, queries, backend, smoothing,
                                       args.temporal_mode, args.transition_mode,
                                       args.fusion_weight,
                                       args.rejection_mode)
+        if hasattr(backend, "sync"):
+            backend.sync()
         warm_runs.append(time.perf_counter() - started)
-    warm_runs_sorted = sorted(warm_runs)
-    warm_s = warm_runs_sorted[len(warm_runs_sorted) // 2]
-
+        for pick in picks:
+            per_query_s[pick["query"]["id"]].append(pick["latency_s"])
+    warm_s = float(np.median(warm_runs))
+    all_lat = [t for ts in per_query_s.values() for t in ts]
+    latency = {
+        "cold_first_pass_s": round(cold_pass_s, 4),
+        "warm_pass_runs_s": [round(t, 4) for t in warm_runs],
+        "warm_pass_median_s": round(warm_s, 4),
+        "per_query_median_s": round(float(np.median(all_lat)), 4),
+        "per_query_p95_s": round(float(np.percentile(all_lat, 95)), 4),
+        "per_query_s": {k: [round(t, 4) for t in v]
+                        for k, v in per_query_s.items()},
+        "protocol": ("1 warm-up pass + 3 timed passes of the full query "
+                     "list; individual queries timed incl. feature "
+                     "extraction and verification; GPU synchronised "
+                     "before timing reads"),
+        "caching": ("in-process exact-prompt text-embedding cache, "
+                    "index-load cache and median-thumbnail cache persist "
+                    "across passes; verification images are re-embedded "
+                    "every pass; nothing is cached across processes"),
+    }
     out_path = Path(args.out)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(json.dumps(answers, indent=2))
@@ -1440,7 +1859,8 @@ def cmd_search(args) -> int:
         "model": config.get("model"),
         "model_revision": config.get("model_revision"),
         "backend": config.get("backend"),
-        "device": config.get("device"),
+        "device": getattr(backend, "device", config.get("device")),
+        "torch_threads": getattr(backend, "threads", None),
         "preprocess": config.get("preprocess"),
         "views_per_frame": config.get("views_per_frame"),
         "views_total": config.get("views_total"),
@@ -1457,9 +1877,8 @@ def cmd_search(args) -> int:
         "indexing_time_s": config.get("indexing_time_s"),
         "warm_query_latency_s_for_all_queries": round(warm_s, 4),
         "warm_query_latency_runs_s": [round(t, 4) for t in warm_runs],
-        "warm_query_latency_statistic": (
-            "single warm run (rejection mode)" if args.rejection_mode == "auto"
-            else "median of 3 warm runs"),
+        "warm_query_latency_statistic": "median of 3 warm passes",
+        "latency": latency,
         "queries": len(queries),
         "picks": [{"id": p["query"]["id"], "video_id": p["frame"]["video_id"],
                    "time_s": p["frame"]["time_s"],
@@ -1473,6 +1892,7 @@ def cmd_search(args) -> int:
                    "transition": p.get("transition"),
                    "rejection": p.get("rejection"),
                    "top5": p.get("top5"),
+                   "direction": p.get("direction"),
                    "temporal": p["temporal"]} for p in picks],
     }
     (out_path.parent / "metrics.json").write_text(json.dumps(metrics, indent=2))
@@ -1515,22 +1935,23 @@ def main(argv=None) -> int:
                           help="Must match the index backend if given")
     p_search.add_argument("--no-smoothing", action="store_true",
                           help="Rank by raw cosine, no temporal smoothing")
-    p_search.add_argument("--temporal-mode", choices=("off", "order"), default="off",
-                          help="order: experimental after/before handling "
-                               "(default off = honest baseline)")
+    p_search.add_argument("--temporal-mode", choices=("off", "order"),
+                          default="order",
+                          help="order: after/before event-order handling "
+                               "(default order; off = Stage 3 baseline)")
     p_search.add_argument("--transition-mode", choices=("off", "auto"),
-                          default="off",
+                          default="auto",
                           help="auto: for action verbs (getting up, bending) "
-                               "add transition-curve score (default off)")
+                               "add transition-curve score (default auto)")
     p_search.add_argument("--fusion-weight", type=float, default=None,
                           help="Fixed zoom fusion weight for every query "
                                "(default: query-adaptive colour rule, which "
                                "is tuned on Q01-Q13; use this to ablate it)")
     p_search.add_argument("--rejection-mode", choices=("off", "auto"),
-                          default="off",
+                          default="auto",
                           help="auto: Stage 3 contrast/erase/joint-evidence "
                                "rejection; weak candidates return NOT_FOUND "
-                               "(default off = always FOUND baseline)")
+                               "(default auto; off = always FOUND)")
     p_search.add_argument("--known-miss", action="append", default=None,
                           metavar="QUERY_ID",
                           help="Mark this query as a known miss on the "

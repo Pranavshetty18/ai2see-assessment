@@ -93,3 +93,22 @@ One instruction, one check, one decision (per the brief).
   Check run: pytest 20/20; Q01-Q20 search 16/16 genuine + 3/4 absent;
   fresh20 single run 8/10 + 7/10. Decision: prioritise genuine
   recall (keep-genuine threshold) and publish LOO instability.
+
+## Stage 4
+- Instruction: Q21-Q24, total 24, temporal order + one measured
+  bottleneck improvement, same two commands, two-page report with
+  two failure analyses and AI-log suggestion evidence. No push.
+- Checks: baseline all-24 saved first (Q23 wrong anchor moment
+  V4 30.5 s); Q21-Q24 eye-verified full-res; anchor contrast curves
+  measured (cyclist prominence 3.78, light-blue flat 0.32);
+  direction methods measured (motion centroids jump, optical flow
+  wrong sign, diff-centroid correct incl. Q03 control); thread
+  profile (4->2 threads halves text embedding); benchmark identical
+  protocol in subprocesses; pytest 24/24; Q01-Q20 regression check
+  (picks unchanged).
+- Decisions: accepted thread cap + exact-prompt cache; changed
+  direction to diff-centroid diagnostic only; rejected stale-embedding
+  split reuse and inventing Q24 anchor cutoff. Defaults set to the
+  measured configuration so the two commands reproduce the system.
+
+- Stage4 refinement: implemented Claude fixes 1-6 + event edges/first-last/impossible/reverse; impossible set 2/3 (cyclist-before-bus false FOUND disclosed).

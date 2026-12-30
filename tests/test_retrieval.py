@@ -80,12 +80,94 @@ def test_preprocess_modes():
 
 
 def test_parse_temporal_query():
-    target, anchors, when = main.parse_temporal_query(
+    parsed = main.parse_temporal_query(
         "Show a pedestrian walking left across the foreground "
         "after the bus and bicycle are gone.")
-    assert target == "a pedestrian walking left across the foreground"
-    assert anchors == ["the bus", "bicycle"] and when == "after"
+    assert parsed["target"] == "a pedestrian walking left across the foreground"
+    assert parsed["anchors"] == ["the bus", "bicycle"]
+    assert parsed["when"] == "after" and parsed["event"] == "gone"
+    assert parsed["region"] == "foreground"
     assert main.parse_temporal_query("Find a white bus") is None
+
+
+def test_parse_temporal_prefix_before_and_appears():
+    p = main.parse_temporal_query(
+        "After bending down over a black bag, show the customer upright "
+        "again with the bag on their shoulder at the snack table.")
+    assert p["when"] == "after" and p["event"] == "present"
+    assert p["anchors"] == ["bending down over a black bag"]
+    assert p["target"].startswith("the customer upright again")
+    p = main.parse_temporal_query(
+        "Show the bus crossing in front of the orange lift, "
+        "before the cyclist appears.")
+    assert p["when"] == "before" and p["event"] == "appears"
+    assert p["anchors"] == ["the cyclist"]
+    assert "orange lift" in p["target"]
+    p = main.parse_temporal_query(
+        "Show the dark-clothed person walking left across the open gym "
+        "floor toward the drinks table after someone in light blue "
+        "has arrived there.")
+    assert p["when"] == "after" and p["event"] == "appears"
+    assert p["anchors"] == ["someone in light blue"]
+
+
+def test_temporal_allowed_same_video_and_unresolved():
+    # Two videos, 10 samples each. Full-query peak in A, anchor event
+    # strong in A at t=2..3, flat in B. After+present must allow only
+    # A frames after the anchor run, never B frames.
+    vids = ["A"] * 10 + ["B"] * 10
+    times = np.array([float(i) for i in range(10)] * 2)
+    full = np.zeros(20); full[8] = 3.0; full[15] = 2.9
+    anchor = np.zeros(20); anchor[2:4] = 4.0
+    allowed, info = main.temporal_allowed(full, [anchor], vids, times,
+                                          "after", "present")
+    assert info["chosen_video"] == "A" and not info["anchor_unresolved"]
+    assert allowed[8] and not allowed[2] and not allowed[15]
+    # Before+appears: only frames before the anchor run starts.
+    allowed, _ = main.temporal_allowed(full, [anchor], vids, times,
+                                       "before", "appears")
+    assert allowed[0] and not allowed[1] and not allowed[2]  # 1s guard and not allowed[12]
+    # Flat anchor curve: unresolved, no invented cutoff, chosen video only.
+    flat = np.full(20, 1.0)
+    allowed, info = main.temporal_allowed(full, [flat], vids, times,
+                                          "after", "appears")
+    assert info["anchor_unresolved"] and info["fallback_reason"]
+    assert allowed[:10].all() and not allowed[10:].any()
+
+
+def test_direction_diagnostic_centroid_track(tmp_path):
+    # Synthetic: bright blob moving left across 9 frames vs grey median.
+    frames, images = [], []
+    for i in range(9):
+        img = Image.new("RGB", (320, 180), (100, 100, 100))
+        from PIL import ImageDraw as _D
+        x = 260 - i * 25
+        _D.Draw(img).rectangle([x, 70, x + 30, 130], fill=(240, 240, 240))
+        images.append(img)
+        frames.append({"video_id": "V1", "time_s": i * 0.5})
+    backend = main.FallbackBackend()
+    main.save_index(tmp_path / "index", backend.embed_images(images),
+                    frames, images,
+                    {"model": "x", "backend": backend.name, "device": "cpu",
+                     "frames_processed": 9})
+    main.clear_search_caches()
+    _e, saved_frames, _c, _v = main.load_index(tmp_path / "index")
+    diag = main.direction_diagnostic(tmp_path / "index", saved_frames, 4,
+                                     [0, 0, 1, 1],
+                                     "a person walking left across the floor")
+    assert diag["observed"] == "left" and diag["consistent"] is True
+    assert diag["dx_frac"] < -0.05
+    assert main.direction_diagnostic(tmp_path / "index", saved_frames, 4,
+                                     [0, 0, 1, 1], "a red bus") is None
+
+
+def test_text_cache_and_defaults():
+    assert main.DEFAULT_PREPROCESS == "zoom"
+    backend = main.FallbackBackend()
+    main.clear_search_caches()
+    a = main.cached_embed_texts(backend, ["a red bus", "a red bus"])
+    assert a.shape[0] == 2 and np.allclose(a[0], a[1])
+    assert len(main._TEXT_EMB_CACHE) == 1
 
 
 def test_sustained_interval_needs_two_samples():
@@ -229,7 +311,7 @@ def test_split_views_match_zoom_views():
     img = Image.new("RGB", (320, 180), (120, 120, 120))
     assert [v["kind"] for v in main.preprocess_views(img, "split")] == \
         [v["kind"] for v in main.preprocess_views(img, "zoom")]
-    assert main.DEFAULT_PREPROCESS == "letterbox"
+    assert main.DEFAULT_PREPROCESS == "zoom"  # Stage 4 default
 
 
 def test_contrast_swap_and_split():
@@ -261,3 +343,26 @@ def test_split_between_and_decoy_veto_constants():
     assert main.REJECTION_VETO_THRESHOLD < -0.0145
     assert main.REJECTION_THRESHOLD < -1.2238
     assert "nothing" in main.DECOY_SUBJECTS
+
+
+def test_anchor_hysteresis_first_last_impossible_reverse():
+    # Two sightings with soft edges: core above high, shoulders above low.
+    curve = np.zeros(40); curve[5:8] = [1.2, 4.0, 1.2]; curve[25:28] = [1.2, 3.0, 1.2]
+    first, last, _ = main._peak_run(curve, select="first")
+    assert (first, last) == (5, 7)  # hysteresis recovers shoulders
+    assert main._peak_run(curve, select="last")[:2] == (25, 27)
+    assert main._peak_run(curve, select="strongest")[:2] == (5, 7)
+    # Impossible order: anchor at end, target after-gone+guard -> none.
+    vids = ["A"] * 10; times = np.arange(10, dtype=float)
+    anchor = np.zeros(10); anchor[8:] = 4.0
+    allowed, info = main.temporal_allowed(np.zeros(10), [anchor], vids,
+                                          times, "after", "gone")
+    assert info["order_unsatisfiable"] and not allowed.any()
+    # Reverse-time: flipping curve+times swaps before/after allowed sets.
+    anchor = np.zeros(20); anchor[8:11] = 4.0
+    times = np.arange(20, dtype=float)
+    after, _ = main.temporal_allowed(np.zeros(20), [anchor], ["A"]*20,
+                                     times, "after", "gone")
+    before_rev, _ = main.temporal_allowed(np.zeros(20), [anchor[::-1].copy()],
+                                          ["A"]*20, times, "before", "appears")
+    assert set(np.where(after)[0]) == {19 - i for i in np.where(before_rev)[0]}

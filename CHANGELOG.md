@@ -97,3 +97,26 @@
   subject deletion, decoy line-up, weakest-fact veto, +-1s
   neighbouring-view evidence, UNVERIFIED action facts, fresh-query
   evaluation run once (8/10 genuine, 7/10 absent).
+
+## Stage 4 -- event order + repeated search (30 Dec 2026)
+- queries_all24.json (Q01-Q24); baseline saved experiments/stage4_baseline/.
+- Temporal order default: prefix/suffix parsing, gone/appears/present
+  anchors, region-aware foreground gone, contrast anchor curves,
+  same-video constraint, unresolved-anchor fallback with reason logged.
+- Direction diff-centroid diagnostic in metrics (not a ranking term).
+- Repeated-search optimisation: torch thread cap 2 (AI2SEE_THREADS
+  override) + exact-prompt/index/median-thumbnail caches; benchmark
+  experiments/benchmark_stage4.py + stage4_benchmark.json (warm median
+  1.984->0.487 s/query, p95 2.811->0.590 s, cache-cold pass disclosed).
+- Search timing protocol: 1 warm-up + 3 timed passes, individual
+  queries, median/p95 + cold first pass in metrics.json.
+- Defaults: zoom index, temporal order, transition auto, rejection
+  auto (same two commands; all switchable off). REPORT.md added.
+  Tests 24/24.
+
+## Stage 4 refinement (Claude review)
+- Headline corrected: 23/24 at ±2s, 22/24 strict; fresh 75% balanced leads REPORT.
+- Cache-cold 1.6x reported beside warm 4.1x; 2x2 threads/cache benchmark added.
+- Letterbox on fresh20: 55% balanced (calibration caveat) vs zoom 75%.
+- README = current system only; stage history moved to HISTORY.md.
+- Anchor hysteresis edges + 1s guard, first/last run selection, impossible order -> NOT_FOUND, clear opposite direction veto, reverse-time test. Tests 25/25. Q01-Q24 answers unchanged.
