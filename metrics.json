@@ -1,0 +1,70 @@
+{
+  "model": "openai/clip-vit-base-patch32",
+  "model_revision": "3d74acf9a28c67741b2f4f2ea7635f0aaf6f0268",
+  "backend": "transformers-clip",
+  "device": "cpu",
+  "preprocess": "letterbox",
+  "views_per_frame": 1,
+  "smoothing": true,
+  "temporal_mode": "off",
+  "frames_processed": 240,
+  "index_bytes": 3925557,
+  "embeddings_file_bytes": 457790,
+  "thumbnails_bytes": 3443930,
+  "indexing_time_s": 46.042,
+  "warm_query_latency_s_for_all_queries": 0.3953,
+  "warm_query_latency_runs_s": [
+    0.399,
+    0.3934,
+    0.3953
+  ],
+  "warm_query_latency_statistic": "median of 3 warm runs",
+  "queries": 5,
+  "picks": [
+    {
+      "id": "Q01",
+      "video_id": "V1",
+      "time_s": 46.5,
+      "score": 0.309,
+      "score_raw_full_query": 0.3119,
+      "margin_to_separated_runner_up": 0.0022,
+      "temporal": null
+    },
+    {
+      "id": "Q02",
+      "video_id": "V2",
+      "time_s": 19.0,
+      "score": 0.3611,
+      "score_raw_full_query": 0.3652,
+      "margin_to_separated_runner_up": 0.0123,
+      "temporal": null
+    },
+    {
+      "id": "Q03",
+      "video_id": "V2",
+      "time_s": 31.0,
+      "score": 0.3032,
+      "score_raw_full_query": 0.3036,
+      "margin_to_separated_runner_up": 0.0004,
+      "temporal": null
+    },
+    {
+      "id": "Q04",
+      "video_id": "V1",
+      "time_s": 10.0,
+      "score": 0.2339,
+      "score_raw_full_query": 0.2335,
+      "margin_to_separated_runner_up": 0.0015,
+      "temporal": null
+    },
+    {
+      "id": "Q05",
+      "video_id": "V2",
+      "time_s": 51.0,
+      "score": 0.2842,
+      "score_raw_full_query": 0.2831,
+      "margin_to_separated_runner_up": 0.0005,
+      "temporal": null
+    }
+  ]
+}

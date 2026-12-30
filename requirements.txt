@@ -1,0 +1,16 @@
+# Pinned to the exact versions used for the recorded Stage 1 run
+# (Python 3.12.3). torch is the plain PyPI pin (installable from default
+# PyPI; do NOT use a +cpu local-version suffix, which default PyPI does
+# not serve). The wheel installed in the recorded run reports itself as
+# 2.16.0+cpu; config.json records the versions actually imported.
+# Loosen only deliberately and re-record metrics.
+numpy==2.6.0
+Pillow==13.0.0
+opencv-python==5.1.0.95
+torch==2.16.0
+transformers==4.57.6
+huggingface-hub==0.36.2
+# Optional alternative CLIP implementation, a DIFFERENT model
+# (open_clip ViT-B-32 LAION). Never auto-selected; only via
+# --backend open-clip, and search refuses backend/model mismatch.
+# open_clip_torch>=2.24

@@ -1,0 +1,5 @@
+# Test-only dependencies. The documented test command needs pytest,
+# which is deliberately not a runtime dependency:
+#   pip install -r requirements-dev.txt && python -m pytest -q
+-r requirements.txt
+pytest==8.3.4

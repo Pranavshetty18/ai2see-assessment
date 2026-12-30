@@ -1,0 +1,13 @@
+# Never commit footage, the derived index, or local environments.
+videos/
+index/
+*.mp4
+*.mov
+*.avi
+*.mkv
+.venv/
+__pycache__/
+.pytest_cache/
+.DS_Store
+CLAUDE_REVIEW_PACK.md
+CLAUDE_REVIEW_PACK2.md

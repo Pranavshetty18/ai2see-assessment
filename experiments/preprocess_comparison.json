@@ -1,0 +1,559 @@
+{
+  "centre": {
+    "index_wall_s": 68.1,
+    "indexing_time_s": 58.202,
+    "decode_sample_time_s": 14.549,
+    "embed_time_s": 43.653,
+    "index_bytes": 3923994,
+    "embeddings_file_bytes": 457864,
+    "thumbnails_bytes": 3443930,
+    "smoothing_on": {
+      "answers": [
+        {
+          "id": "Q01",
+          "status": "FOUND",
+          "video_id": "V1",
+          "time_s": 44.0,
+          "score": 0.342
+        },
+        {
+          "id": "Q02",
+          "status": "FOUND",
+          "video_id": "V2",
+          "time_s": 20.5,
+          "score": 0.3475
+        },
+        {
+          "id": "Q03",
+          "status": "FOUND",
+          "video_id": "V2",
+          "time_s": 35.0,
+          "score": 0.3024
+        },
+        {
+          "id": "Q04",
+          "status": "FOUND",
+          "video_id": "V1",
+          "time_s": 18.5,
+          "score": 0.2443
+        },
+        {
+          "id": "Q05",
+          "status": "FOUND",
+          "video_id": "V2",
+          "time_s": 20.5,
+          "score": 0.2588
+        }
+      ],
+      "correct": {
+        "Q01": true,
+        "Q02": true,
+        "Q03": true,
+        "Q04": true,
+        "Q05": false
+      },
+      "n_correct": 4,
+      "margins": {
+        "Q01": 0.0009,
+        "Q02": 0.0008,
+        "Q03": 0.0009,
+        "Q04": 0.0019,
+        "Q05": 0.0108
+      },
+      "warm_latency_s": 0.4989
+    },
+    "smoothing_off": {
+      "answers": [
+        {
+          "id": "Q01",
+          "status": "FOUND",
+          "video_id": "V1",
+          "time_s": 47.0,
+          "score": 0.3495
+        },
+        {
+          "id": "Q02",
+          "status": "FOUND",
+          "video_id": "V2",
+          "time_s": 16.5,
+          "score": 0.3506
+        },
+        {
+          "id": "Q03",
+          "status": "FOUND",
+          "video_id": "V2",
+          "time_s": 32.5,
+          "score": 0.3137
+        },
+        {
+          "id": "Q04",
+          "status": "FOUND",
+          "video_id": "V1",
+          "time_s": 22.0,
+          "score": 0.2471
+        },
+        {
+          "id": "Q05",
+          "status": "FOUND",
+          "video_id": "V2",
+          "time_s": 21.0,
+          "score": 0.2623
+        }
+      ],
+      "correct": {
+        "Q01": true,
+        "Q02": true,
+        "Q03": true,
+        "Q04": true,
+        "Q05": false
+      },
+      "n_correct": 4,
+      "margins": {
+        "Q01": 0.0027,
+        "Q02": 0.0008,
+        "Q03": 0.0005,
+        "Q04": 0.0007,
+        "Q05": 0.0084
+      },
+      "warm_latency_s": 0.5727
+    },
+    "q05_ablation": [
+      {
+        "id": "A_full_original",
+        "status": "FOUND",
+        "video_id": "V2",
+        "time_s": 20.5,
+        "score": 0.2588
+      },
+      {
+        "id": "B_exact_minus_clause",
+        "status": "FOUND",
+        "video_id": "V1",
+        "time_s": 23.5,
+        "score": 0.2438
+      },
+      {
+        "id": "C_B_plus_parking_lot",
+        "status": "FOUND",
+        "video_id": "V2",
+        "time_s": 56.0,
+        "score": 0.2788
+      },
+      {
+        "id": "D_pedestrian_parking_lot",
+        "status": "FOUND",
+        "video_id": "V2",
+        "time_s": 56.5,
+        "score": 0.2908
+      }
+    ]
+  },
+  "letterbox": {
+    "index_wall_s": 51.2,
+    "indexing_time_s": 46.939,
+    "decode_sample_time_s": 14.134,
+    "embed_time_s": 32.805,
+    "index_bytes": 3923923,
+    "embeddings_file_bytes": 457790,
+    "thumbnails_bytes": 3443930,
+    "smoothing_on": {
+      "answers": [
+        {
+          "id": "Q01",
+          "status": "FOUND",
+          "video_id": "V1",
+          "time_s": 46.5,
+          "score": 0.309
+        },
+        {
+          "id": "Q02",
+          "status": "FOUND",
+          "video_id": "V2",
+          "time_s": 19.0,
+          "score": 0.3611
+        },
+        {
+          "id": "Q03",
+          "status": "FOUND",
+          "video_id": "V2",
+          "time_s": 31.0,
+          "score": 0.3032
+        },
+        {
+          "id": "Q04",
+          "status": "FOUND",
+          "video_id": "V1",
+          "time_s": 10.0,
+          "score": 0.2339
+        },
+        {
+          "id": "Q05",
+          "status": "FOUND",
+          "video_id": "V2",
+          "time_s": 51.0,
+          "score": 0.2842
+        }
+      ],
+      "correct": {
+        "Q01": true,
+        "Q02": true,
+        "Q03": true,
+        "Q04": true,
+        "Q05": true
+      },
+      "n_correct": 5,
+      "margins": {
+        "Q01": 0.0022,
+        "Q02": 0.0123,
+        "Q03": 0.0004,
+        "Q04": 0.0015,
+        "Q05": 0.0005
+      },
+      "warm_latency_s": 0.396
+    },
+    "smoothing_off": {
+      "answers": [
+        {
+          "id": "Q01",
+          "status": "FOUND",
+          "video_id": "V1",
+          "time_s": 46.5,
+          "score": 0.3119
+        },
+        {
+          "id": "Q02",
+          "status": "FOUND",
+          "video_id": "V2",
+          "time_s": 19.0,
+          "score": 0.3652
+        },
+        {
+          "id": "Q03",
+          "status": "FOUND",
+          "video_id": "V2",
+          "time_s": 50.5,
+          "score": 0.3082
+        },
+        {
+          "id": "Q04",
+          "status": "FOUND",
+          "video_id": "V1",
+          "time_s": 9.5,
+          "score": 0.2346
+        },
+        {
+          "id": "Q05",
+          "status": "FOUND",
+          "video_id": "V2",
+          "time_s": 49.0,
+          "score": 0.2887
+        }
+      ],
+      "correct": {
+        "Q01": true,
+        "Q02": true,
+        "Q03": false,
+        "Q04": true,
+        "Q05": true
+      },
+      "n_correct": 4,
+      "margins": {
+        "Q01": 0.0042,
+        "Q02": 0.0141,
+        "Q03": 0.0005,
+        "Q04": 0.0005,
+        "Q05": 0.0037
+      },
+      "warm_latency_s": 0.4007
+    },
+    "q05_ablation": [
+      {
+        "id": "A_full_original",
+        "status": "FOUND",
+        "video_id": "V2",
+        "time_s": 51.0,
+        "score": 0.2842
+      },
+      {
+        "id": "B_exact_minus_clause",
+        "status": "FOUND",
+        "video_id": "V2",
+        "time_s": 51.0,
+        "score": 0.2891
+      },
+      {
+        "id": "C_B_plus_parking_lot",
+        "status": "FOUND",
+        "video_id": "V2",
+        "time_s": 51.5,
+        "score": 0.3147
+      },
+      {
+        "id": "D_pedestrian_parking_lot",
+        "status": "FOUND",
+        "video_id": "V2",
+        "time_s": 51.5,
+        "score": 0.3215
+      }
+    ]
+  },
+  "tiles": {
+    "index_wall_s": 124.4,
+    "indexing_time_s": 119.855,
+    "decode_sample_time_s": 16.094,
+    "embed_time_s": 103.761,
+    "index_bytes": 4837795,
+    "embeddings_file_bytes": 1371663,
+    "thumbnails_bytes": 3443930,
+    "smoothing_on": {
+      "answers": [
+        {
+          "id": "Q01",
+          "status": "FOUND",
+          "video_id": "V1",
+          "time_s": 40.5,
+          "score": 0.3481
+        },
+        {
+          "id": "Q02",
+          "status": "FOUND",
+          "video_id": "V2",
+          "time_s": 20.5,
+          "score": 0.3552
+        },
+        {
+          "id": "Q03",
+          "status": "FOUND",
+          "video_id": "V2",
+          "time_s": 31.5,
+          "score": 0.3258
+        },
+        {
+          "id": "Q04",
+          "status": "FOUND",
+          "video_id": "V1",
+          "time_s": 27.5,
+          "score": 0.2826
+        },
+        {
+          "id": "Q05",
+          "status": "FOUND",
+          "video_id": "V2",
+          "time_s": 21.0,
+          "score": 0.2851
+        }
+      ],
+      "correct": {
+        "Q01": true,
+        "Q02": true,
+        "Q03": true,
+        "Q04": true,
+        "Q05": false
+      },
+      "n_correct": 4,
+      "margins": {
+        "Q01": 0.0002,
+        "Q02": 0.0008,
+        "Q03": 0.0115,
+        "Q04": 0.0008,
+        "Q05": 0.0196
+      },
+      "warm_latency_s": 0.4944
+    },
+    "smoothing_off": {
+      "answers": [
+        {
+          "id": "Q01",
+          "status": "FOUND",
+          "video_id": "V1",
+          "time_s": 40.5,
+          "score": 0.3537
+        },
+        {
+          "id": "Q02",
+          "status": "FOUND",
+          "video_id": "V2",
+          "time_s": 20.5,
+          "score": 0.358
+        },
+        {
+          "id": "Q03",
+          "status": "FOUND",
+          "video_id": "V2",
+          "time_s": 31.5,
+          "score": 0.3301
+        },
+        {
+          "id": "Q04",
+          "status": "FOUND",
+          "video_id": "V1",
+          "time_s": 27.5,
+          "score": 0.2857
+        },
+        {
+          "id": "Q05",
+          "status": "FOUND",
+          "video_id": "V2",
+          "time_s": 21.0,
+          "score": 0.2913
+        }
+      ],
+      "correct": {
+        "Q01": true,
+        "Q02": true,
+        "Q03": true,
+        "Q04": true,
+        "Q05": false
+      },
+      "n_correct": 4,
+      "margins": {
+        "Q01": 0.0018,
+        "Q02": 0.0019,
+        "Q03": 0.0114,
+        "Q04": 0.0023,
+        "Q05": 0.0258
+      },
+      "warm_latency_s": 0.4164
+    },
+    "q05_ablation": [
+      {
+        "id": "A_full_original",
+        "status": "FOUND",
+        "video_id": "V2",
+        "time_s": 21.0,
+        "score": 0.2851
+      },
+      {
+        "id": "B_exact_minus_clause",
+        "status": "FOUND",
+        "video_id": "V2",
+        "time_s": 56.5,
+        "score": 0.2672
+      },
+      {
+        "id": "C_B_plus_parking_lot",
+        "status": "FOUND",
+        "video_id": "V2",
+        "time_s": 56.5,
+        "score": 0.2985
+      },
+      {
+        "id": "D_pedestrian_parking_lot",
+        "status": "FOUND",
+        "video_id": "V2",
+        "time_s": 56.5,
+        "score": 0.3092
+      }
+    ]
+  },
+  "temporal_order_on_tiles": {
+    "answers": [
+      {
+        "id": "Q01",
+        "status": "FOUND",
+        "video_id": "V1",
+        "time_s": 40.5,
+        "score": 0.3481
+      },
+      {
+        "id": "Q02",
+        "status": "FOUND",
+        "video_id": "V2",
+        "time_s": 20.5,
+        "score": 0.3552
+      },
+      {
+        "id": "Q03",
+        "status": "FOUND",
+        "video_id": "V2",
+        "time_s": 31.5,
+        "score": 0.3258
+      },
+      {
+        "id": "Q04",
+        "status": "FOUND",
+        "video_id": "V1",
+        "time_s": 27.5,
+        "score": 0.2826
+      },
+      {
+        "id": "Q05",
+        "status": "FOUND",
+        "video_id": "V2",
+        "time_s": 56.5,
+        "score": 0.2672
+      }
+    ],
+    "correct": {
+      "Q01": true,
+      "Q02": true,
+      "Q03": true,
+      "Q04": true,
+      "Q05": true
+    },
+    "n_correct": 5,
+    "picks": [
+      {
+        "id": "Q01",
+        "video_id": "V1",
+        "time_s": 40.5,
+        "score": 0.3481,
+        "score_raw_full_query": 0.3537,
+        "margin_to_separated_runner_up": 0.0002,
+        "temporal": null
+      },
+      {
+        "id": "Q02",
+        "video_id": "V2",
+        "time_s": 20.5,
+        "score": 0.3552,
+        "score_raw_full_query": 0.358,
+        "margin_to_separated_runner_up": 0.0008,
+        "temporal": null
+      },
+      {
+        "id": "Q03",
+        "video_id": "V2",
+        "time_s": 31.5,
+        "score": 0.3258,
+        "score_raw_full_query": 0.3301,
+        "margin_to_separated_runner_up": 0.0115,
+        "temporal": null
+      },
+      {
+        "id": "Q04",
+        "video_id": "V1",
+        "time_s": 27.5,
+        "score": 0.2826,
+        "score_raw_full_query": 0.2857,
+        "margin_to_separated_runner_up": 0.0008,
+        "temporal": null
+      },
+      {
+        "id": "Q05",
+        "video_id": "V2",
+        "time_s": 56.5,
+        "score": 0.2672,
+        "score_raw_full_query": 0.2589,
+        "margin_to_separated_runner_up": 0.0056,
+        "temporal": {
+          "target": "a pedestrian walking left across the foreground",
+          "anchors": [
+            "the bus",
+            "bicycle"
+          ],
+          "when": "after",
+          "cutoffs": {
+            "V1": {
+              "anchor_last_seen_s": 50.5
+            },
+            "V2": {
+              "anchor_last_seen_s": 22.5
+            }
+          },
+          "anchor_found": true
+        }
+      }
+    ]
+  }
+}

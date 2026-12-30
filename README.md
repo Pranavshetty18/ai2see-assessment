@@ -1,0 +1,245 @@
+# Semantic video retrieval — AI2See Stage 1
+
+Find a moment across a small video archive with a natural-language query.
+Each video is indexed **once**; queries then run against the saved index.
+
+## Run it
+
+```bash
+python3 -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+
+# Put the supplied clips in ./videos/ named by video ID, e.g. videos/V1.mp4, videos/V2.mp4
+python main.py index  --videos videos --out index
+python main.py search --index index --queries queries.json --out answers.json
+```
+
+First run downloads the CLIP weights (`openai/clip-vit-base-patch32`, pinned
+revision `3d74acf9a28c67741b2f4f2ea7635f0aaf6f0268`, ~600 MB) from Hugging
+Face via `snapshot_download` (only the 8 files needed), then loads that
+local snapshot with `local_files_only=True, use_safetensors=False`. Loading
+by repo id instead let Transformers probe for optional files absent at
+this revision and, in the first online run, hang on exit in a safetensors
+auto-conversion thread after printing complete output; the explicit local
+load exits cleanly (verified from cache; a from-scratch re-download in
+testing was network-throttled and timed out before completing, which is a
+bandwidth limit, not the exit hang). Outputs: `answers.json` (one item per query), `contact_sheet.jpg` (committed copy: `contact_sheet.svg`, same image embedded, since the push tool is text-only)
+(best frame per query, labelled with query ID, video, timestamp and score),
+and `metrics.json` next to the answers file. The index directory holds
+`index.npz` (embeddings), `metadata.json` (video ID + timestamp per frame),
+`config.json` (model + revision, backend, device, preprocessing, prompt
+templates, smoothing kernel, package versions, per-video SHA-256/dimensions,
+frames, index size breakdown, indexing time) and small thumbnails used for
+the contact sheet. Footage and the index are git-ignored; only code, answers,
+contact sheet and notes are committed.
+
+Useful switches (defaults are the submitted baseline):
+
+```bash
+python main.py index  --videos videos --out index --preprocess tiles   # or centre
+python main.py search --index index --queries queries.json --out answers.json --no-smoothing
+python main.py search --index index --queries queries.json --out answers.json --temporal-mode order
+```
+
+## How it works
+
+1. **Sampling — 2 fps.** The clips are ~1 minute, fixed-camera, and the queried
+   events (a bus passing, a cyclist, a pedestrian crossing) last a few seconds.
+   1 fps risks sampling only the edges of a short action; the native frame rate
+   (~30 fps) would embed ~15× more near-duplicate frames for almost no extra
+   evidence. 2 fps (one frame every 0.5 s, ~120 frames per clip) keeps the best
+   frame within 0.25 s of the true peak. Non-sampled frames are skipped with
+   `grab()` — with OpenCV's FFmpeg backend `grab()` still decodes; it mainly
+   skips colour conversion and copying the frame out, so it is cheaper than
+   `retrieve()`, not free. Timestamps are checked against `CAP_PROP_POS_MSEC`:
+   on both supplied clips it agreed with `frame_index / source_fps` exactly
+   (max disagreement 0.0 s, recorded in `config.json`), so constant-fps
+   timestamps are safe here.
+2. **Preprocessing — letterbox (measured, see comparison below).** The stock
+   HF CLIP processor resizes the short side to 224 then *centre-crops*, which
+   on 16:9 video discards ~44% of the width. (That crop does **not** explain
+   Q05: at the letterbox pick, V2 t=51.0 s, the pedestrian is near the
+   horizontal centre, well inside the kept 22–78% band, and centre-crop
+   rows C/D of the ablation below find the pedestrian too. Letterbox
+   changed the Q05 pick; *why* is unproven — see the weak-result section.)
+   `--preprocess` offers `centre` (stock),
+   `letterbox` (whole frame padded to square; default) and `tiles` (3
+   overlapping square tiles, max score across tiles, 3× embedding cost).
+3. **Embeddings — CLIP ViT-B/32** (`openai/clip-vit-base-patch32` via
+   Transformers, pinned revision). CLIP maps images and text into one space,
+   so a text query can rank frames zero-shot with no labels for these scenes.
+   Device is MPS on Apple Silicon, else CUDA, else CPU; recorded in config.
+   **Backends are explicit, never silent:** open_clip's LAION weights are a
+   different model and run only with `--backend open-clip`; the
+   colour-histogram smoke-test backend only with `--backend fallback`.
+   `search` refuses to run if the requested backend/model differs from the
+   index config, instead of producing meaningless scores.
+4. **Query handling.** Leading imperatives ("Find…", "Show…") are stripped
+   because CLIP was trained on captions, not commands. Each query is embedded
+   under three templates (`{}`, `a video frame showing {}`,
+   `a surveillance camera view of {}`), all templates × queries in batched
+   forward passes, normalised embeddings averaged (prompt ensembling).
+5. **Ranking — cosine similarity + light temporal smoothing.** Frame scores
+   are smoothed with sampled neighbours in the same video (0.25/0.5/0.25;
+   `--no-smoothing` disables). A real event persists across neighbouring
+   frames; a one-frame spike does not. Smoothing never crosses a video
+   boundary. The single argmax frame is returned, so for an action query the
+   chosen frame sits *during* the action. `metrics.json` also reports the
+   margin to the best separated runner-up (>2 s away or another video).
+6. **Score and status meaning.** `score` is the smoothed cosine similarity —
+   a ranking score, not a probability (matching pairs sit ~0.2–0.36 here).
+   `status` is always `FOUND` in this baseline: there is no calibrated
+   rejection threshold yet, and none can be read off these five queries
+   (under centre-crop, wrong Q05 at 0.2588 outscored correct Q04 at 0.2443).
+   Learning when to return no match is Stage 3's job.
+
+## Preprocessing comparison (measured, same queries/index protocol)
+
+`experiments/compare_preprocess.py` builds a fresh index per mode and
+searches Q01–Q05; raw results in `experiments/preprocess_comparison.json`.
+Correctness is manual, from inspecting the picked frames.
+
+| Mode | Correct | Indexing (single run) | Embeddings file | Q03 cyclist | Q04 pink bench | Q05 pedestrian |
+|---|---|---|---|---|---|---|
+| centre (stock crop) | 4/5 | 58.2 s | 0.46 MB | V2 35.0 s, 0.3024 | V1 18.5 s, 0.2443 | V2 20.5 s, 0.2588 ✗ bus frame |
+| **letterbox (default)** | **5/5** | **46.9 s** | 0.46 MB | V2 31.0 s, 0.3032 | V1 10.0 s, 0.2339 | **V2 51.0 s, 0.2842 ✓** |
+| tiles (3× views) | 4/5 | 119.9 s | 1.37 MB | V2 31.5 s, 0.3258 | V1 27.5 s, 0.2826 | V2 21.0 s, 0.2851 ✗ bus frame |
+
+Reading: letterbox is the only mode that sees the whole frame *and* keeps
+one embedding per frame, and on this query set it is the most correct.
+Indexing times above are single runs; both centre and letterbox end at a
+224×224 CLIP input, so letterbox does **not** give CLIP a smaller input
+and the single-run time gap should not be read as a speed claim — median
+of 3 indexing runs per mode is reported in the metrics section. Tiles give
+clearly higher scores/margins
+on the small-object queries (Q03 margin 0.0115 vs letterbox 0.0004; Q04
+0.2826 vs 0.2339), so tiles are kept as a switch for the small-objects stage,
+but they cost 2.5× indexing time and still fail Q05. Five queries is a tiny
+sample — this choice is "best measured here", not a general claim.
+
+Index size breakdown (letterbox, final run): 3,925,557 bytes total, of which embeddings
+457,790 bytes (240 × 512 float32, compressed) and thumbnails 3,443,930 bytes.
+Thumbnails dominate; dropping them would shrink the index ~8× at the cost of
+the contact sheet.
+
+## Smoothing on/off (measured)
+
+| Mode | Smoothing on | Smoothing off |
+|---|---|---|
+| centre | 4/5 | 4/5 (picks shift ≤3.5 s) |
+| letterbox | **5/5** | 4/5 (Q03 jumps to V2 50.5 s, the pedestrian) |
+| tiles | 4/5 | 4/5 (identical picks) |
+
+Smoothing earns its keep in exactly one case here — it stops a single-frame
+spike (pedestrian) beating the sustained cyclist under letterbox — and never
+hurts correctness in these runs. It can in principle suppress an event
+visible in only one sample; that trade-off is why `--no-smoothing` exists.
+
+## Weak result, revisited: Q05, and a retracted crop explanation
+
+Original centre-crop run: Q05 ("a pedestrian walking left across the
+foreground **after the bus and bicycle are gone**") picked V2 t=20.5 s, the
+bus frame, no pedestrian. My first ablation changed two variables at once
+(removed the clause *and* added "of a parking lot"), so it proved less than
+I claimed. Redone exactly, one variable per row, per preprocessing mode:
+
+| Query text | centre | letterbox | tiles |
+|---|---|---|---|
+| A. Full original | V2 20.5 s ✗ | **V2 51.0 s ✓** | V2 21.0 s ✗ |
+| B. A minus temporal clause, nothing else changed | V1 23.5 s ✗ (wrong video) | V2 51.0 s ✓ | V2 56.5 s ✓ |
+| C. B + "of a parking lot" | V2 56.0 s ✓ | V2 51.5 s ✓ | V2 56.5 s ✓ |
+| D. "a pedestrian walking in a parking lot" | V2 56.5 s ✓ | V2 51.5 s ✓ | V2 56.5 s ✓ |
+
+Honest conclusion, corrected after external review: my earlier claim that
+"the centre crop was the biggest cause because the pedestrian crosses the
+cropped-out left foreground" is **wrong and retracted**. In the letterbox
+pick (V2 t=51.0 s) the pedestrian is at roughly 51% of frame width, well
+inside the centre crop's kept 22–78% band, and centre rows C/D find the
+pedestrian (56.0/56.5 s). So the crop did not hide this pedestrian.
+Letterbox changed the full-query pick from the bus frame to the pedestrian,
+but *why* is unproven: letterboxing changes scale, padding and scene
+context for every frame, any of which can move near-tied cosine scores
+(Q05's letterbox margin is only 0.0005). What the table does support:
+(i) under tiles, removing the temporal clause flips ✗→✓, clean evidence
+that "bus/bicycle" words attract bus frames (no negation/order in
+single-frame CLIP); (ii) under centre, the exact-minus-clause row B fails
+in the wrong video, so scene similarity can beat the event; (iii) adding
+"of a parking lot" (row C) rescues centre. "Walking left" is never
+verified by a still frame. Also note the bus is not literally gone at
+t=51.0 s: a bus is visible at the far right in the background. The query
+is satisfied in the sense "gone **from the foreground**" — a distinction
+any Stage 4 "gone" logic must respect (region-aware, not frame-global).
+
+`--temporal-mode order` is a separate switchable experiment for that problem
+(off by default): it splits "X after Y are gone" into target/anchors, finds
+each anchor's sustained interval from its score-vs-time curve (hysteresis:
+≥2 samples above a low threshold, peak above a high one), and ranks the
+target only after the last anchor sighting. On the tiles index it moves Q05
+from 21.0 s ✗ to 56.5 s ✓ (anchor cutoff V2 t=22.5 s — it detects the bus
+leaving but not the later bicycle, so the cutoff is early and the target
+ranking does the rest; Q05 alone cannot prove the ordering logic). On
+letterbox it leaves the already-correct 51.0 s pick unchanged. The baseline
+answers below are temporal-mode **off**.
+
+The centre-crop contact sheet with Q05 marked as a known miss is kept at
+`experiments/centre_contact_sheet_known_miss.svg` (embedded copy of the generated JPG) (`--known-miss Q05`); the
+submitted letterbox sheet needs no mark.
+
+## Metrics (final run, 30 Dec 2026, letterbox default)
+
+<!-- METRICS_TABLE_START -->
+| Item | Value |
+|---|---|
+| Model / weights | `openai/clip-vit-base-patch32` @ `3d74acf9…`, Transformers CLIP |
+| Device | CPU |
+| Frames processed | 240 (120 per clip at 2 fps, 2 clips × 60 s, 1920×1080@30) |
+| Index size | 3,925,557 bytes (embeddings 457,790; thumbnails 3,443,930) |
+| Indexing time (this run) | 46.0 s (excludes weight download) |
+| Indexing time, median of 3 runs | centre 50.3 s (runs [56.759, 50.324, 48.339]); letterbox 46.0 s (runs [45.403, 47.99, 45.982]) |
+| Warm query latency (all 5 queries) | 0.3953 s median of 3 warm runs [0.399, 0.3934, 0.3953] (~79 ms/query) |
+<!-- METRICS_TABLE_END -->
+
+Picks (`answers.json` / `contact_sheet.jpg` (committed copy: `contact_sheet.svg`, same image embedded, since the push tool is text-only)), all five verified by eye:
+Q01 V1 t=46.5 s (0.3090, rows of benches), Q02 V2 t=19.0 s (0.3611, large
+white bus in foreground), Q03 V2 t=31.0 s (0.3032, cyclist in the left foreground beside parked
+cars — a **weaker** frame for "between parked cars" than the centre-crop
+pick at t=35.0 s, where the cyclist is clearly between parked rows; the
+letterbox margin is only 0.0004, so this pick is fragile and was not
+retuned to the nicer frame), Q04 V1 t=10.0 s (0.2339, person seated on
+pink bench near window), Q05 V2 t=51.0 s (0.2842, pedestrian crossing the
+foreground with bus/bicycle gone **from the foreground**; a bus remains
+visible far-right in the background). Margins to separated runner-up are
+small (0.0004–0.0123): these are argmax picks on a 0.5 s grid, not
+confident detections, and 5/5 on the same five queries used to choose
+letterbox is tuning on the test set, not a generalisation estimate.
+
+## Verification
+
+- Synthetic tests, no footage/weights/network:
+  `pip install -r requirements-dev.txt && python -m pytest -q`
+  (pytest is pinned in `requirements-dev.txt`, not a runtime dependency)
+  (query cleaning; smoothing prefers sustained evidence and never crosses
+  videos; index → save → fresh load → search round-trip; contact-sheet
+  generation, word-wrap and known-miss marking; exact answer schema;
+  preprocessing view shapes; temporal-query parsing; sustained-interval
+  hysteresis; search refuses backend mismatch). **10/10 passed** via the
+  documented command above.
+- Centre mode reproduces the original Stage 1 answers exactly, confirming
+  the refactor (grab()-skip, batched text, explicit backends) did not
+  change baseline behaviour.
+- Manual check: open `contact_sheet.jpg` (committed copy: `contact_sheet.svg`, same image embedded, since the push tool is text-only), confirm each labelled frame
+  visibly contains the queried evidence at the stated timestamp.
+
+## Limitations
+
+Single-frame CLIP retrieval has no notion of motion, direction ("walking
+left"), object identity, counting, negation, or event order; letterbox
+shrinks small objects (tiles help there, at 3× cost); margins are tiny;
+`FOUND` is uncalibrated; and five queries on two clips cannot validate
+generalisation. Those are exactly what later stages (small objects,
+negative queries, temporal reasoning) are for.
+
+## Data credit
+
+MEVA dataset excerpts — see `CREDIT.txt` (Kitware / IARPA, CC BY 4.0).
+Original clips are not redistributed in this repository.

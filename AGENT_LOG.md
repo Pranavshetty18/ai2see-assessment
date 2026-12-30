@@ -1,0 +1,55 @@
+# Agent log
+
+One instruction, one check, one decision (per the brief).
+
+- **Instruction:** Build the Stage 1 baseline with the exact two-command
+  interface, CLIP as the starting point, index saved to disk, contact sheet,
+  and recorded metrics; keep footage/secrets out of the repo.
+- **Check I ran:** Synthetic pytest suite (`python -m pytest -q`) covering
+  query cleaning, temporal smoothing (sustained evidence beats a one-frame
+  spike; smoothing never crosses videos), and an index→save→fresh-load→search
+  round-trip with generated colour frames, including contact-sheet generation
+  and the exact answer schema. Result recorded in README "Verification".
+- **Decision from that check:** Keep 2 fps sampling + light temporal smoothing
+  as the baseline and verify on the real clips via the contact sheet before
+  tuning anything; if a pick looks wrong, inspect that frame first and only
+  then change one variable (sampling rate, prompt templates, or smoothing).
+  The colour-histogram fallback exists only so the CLI/tests run without
+  weights; submitted answers must come from the CLIP backend.
+
+- **Check I ran (real clips):** Indexed V1 (indoor benches) + V2 (parking
+  lot) at 2 fps with real CLIP, searched Q01–Q05, and inspected the contact
+  sheet frame by frame. Q01–Q04 visibly correct; Q05 picked the bus frame
+  (t=20.5 s) instead of the later pedestrian (~t=49–56 s).
+- **Decision from that check:** Ran a one-variable ablation on the saved
+  index — removing Q05's temporal clause moved the pick to t=56.0 s, proving
+  the clause (not sampling/index) causes the failure. Kept the baseline
+  unchanged and documented it in README/NOTES rather than hard-coding a fix;
+  temporal handling belongs to the later temporal stage.
+
+- **Instruction (refinement):** Act on external review P0s: compare
+  centre/letterbox/tiles and choose by measurement, redo Q05 ablation
+  exactly, make fallbacks explicit, pin versions/revision/hashes, measure
+  smoothing, fix contact sheet; temporal rule only as switchable mode.
+- **Check I ran:** `experiments/compare_preprocess.py` — fresh index per
+  mode, smoothing on/off, exact 4-row Q05 ablation per mode, temporal mode
+  on tiles; inspected picked frames by eye; centre mode reproduced the
+  original answers exactly; 10/10 synthetic tests.
+- **Decision from that check:** Letterbox default (5/5, fastest, one
+  embedding/frame); tiles kept switchable for small objects despite 4/5
+  here; baseline stays temporal-off and honest about uncalibrated FOUND,
+  tiny margins, and Q05's remaining luck. No hard-coded answers anywhere.
+
+- **Instruction (second review):** Fix the Q05 crop story, bus wording,
+  Q03 frame, install pins, pytest, model-load hang, latency drift, and
+  grab()/letterbox timing claims; rerun and verify.
+- **Check I ran:** Inspected V2 frames at 31/35/51 s directly; installed
+  pytest from requirements-dev.txt (10/10); loaded CLIP from explicit
+  local snapshot (clean exit; clean-cache re-download throttled at
+  327 MB/5 min); median-of-3 indexing centre 50.324 s vs letterbox
+  45.982 s; final index+search rerun, answers unchanged, median warm
+  latency 0.3953 s.
+- **Decision from that check:** Retract crop explanation rather than
+  defend it, keep letterbox default on measured correctness (not a speed
+  or crop story), document Q03 fragility, and generate README metrics
+  from metrics.json so numbers cannot drift.
