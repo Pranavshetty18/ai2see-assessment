@@ -22,38 +22,39 @@
   "embeddings_file_bytes": 10026094,
   "thumbnails_bytes": 6390415,
   "indexing_time_s": 822.677,
-  "warm_query_latency_s_for_all_queries": 1.5075,
+  "warm_query_latency_s_for_all_queries": 1.4933,
   "warm_query_latency_runs_s": [
-    1.5075,
-    1.4936,
-    1.5114
+    1.528,
+    1.4933,
+    1.4879
   ],
   "warm_query_latency_statistic": "median of 3 warm passes",
   "latency": {
-    "cold_first_pass_s": 6.2595,
+    "benchmark": true,
+    "cold_first_pass_s": 5.7622,
     "warm_pass_runs_s": [
-      1.5075,
-      1.4936,
-      1.5114
+      1.528,
+      1.4933,
+      1.4879
     ],
-    "warm_pass_median_s": 1.5075,
-    "per_query_median_s": 0.4917,
-    "per_query_p95_s": 0.5717,
+    "warm_pass_median_s": 1.4933,
+    "per_query_median_s": 0.4836,
+    "per_query_p95_s": 0.571,
     "per_query_s": {
       "I01": [
-        0.5235,
-        0.4407,
-        0.4507
+        0.5308,
+        0.4807,
+        0.4781
       ],
       "I02": [
-        0.484,
-        0.4917,
-        0.4817
+        0.4836,
+        0.4376,
+        0.443
       ],
       "I03": [
-        0.4978,
-        0.561,
-        0.5789
+        0.513,
+        0.5743,
+        0.5661
       ]
     },
     "protocol": "1 warm-up pass + 3 timed passes of the full query list; individual queries timed incl. feature extraction and verification; GPU synchronised before timing reads",
@@ -63,6 +64,8 @@
   "picks": [
     {
       "id": "I01",
+      "status": "FOUND",
+      "error": null,
       "video_id": "V2",
       "time_s": 10.5,
       "score": 1.9124,
@@ -168,7 +171,7 @@
         {
           "video_id": "V4",
           "time_s": 56.0,
-          "score": -Infinity,
+          "score": null,
           "winning_kind": "motion",
           "box": [
             0.5823,
@@ -213,34 +216,36 @@
     },
     {
       "id": "I02",
-      "video_id": "V1",
-      "time_s": 0.0,
-      "score": -Infinity,
-      "score_raw_full_query": 0.9732,
-      "margin_to_separated_runner_up": NaN,
+      "status": "FOUND",
+      "error": null,
+      "video_id": "V2",
+      "time_s": 57.5,
+      "score": 2.6486,
+      "score_raw_full_query": 2.4309,
+      "margin_to_separated_runner_up": 0.3539,
       "winning_view": {
         "kind": "grid",
         "box": [
+          0.651,
           0.0,
-          0.0,
-          0.349,
+          1.0,
           0.6204
         ]
       },
-      "raw_cosine_winning_view": 0.2551,
+      "raw_cosine_winning_view": 0.2792,
       "transition": null,
       "rejection": {
         "features": {
-          "raw_cosine": 0.2551,
-          "contrast_diff": 0.0022,
-          "empty_scene_diff": -0.0411,
-          "blur_drop": 0.0827,
-          "empty_drop": 0.0009,
-          "margin": -2.1553,
+          "raw_cosine": 0.2792,
+          "contrast_diff": -0.0019,
+          "empty_scene_diff": 0.0296,
+          "blur_drop": 0.049,
+          "empty_drop": 0.0066,
+          "margin": -0.6037,
           "peak_above_median": 1.8233,
           "duration_frac": 0.0521,
           "joint_z": 0.6341,
-          "split_contrast_diff": 0.0059
+          "split_contrast_diff": 0.0012
         },
         "swapped_query": "the truck crossing in front of the blue lift",
         "split": [
@@ -253,34 +258,46 @@
           "a person in front of the orange lift",
           "nothing in front of the orange lift"
         ],
-        "subject_lineup_margin": -0.015084713697433472,
-        "deletion_diff": 0.0008881688117980957,
-        "context_margin": 0.017974138259887695,
-        "weakest_fact": -0.015084713697433472,
+        "subject_lineup_margin": 0.032276540994644165,
+        "deletion_diff": 0.04910413920879364,
+        "context_margin": 0.011268675327301025,
+        "weakest_fact": 0.032276540994644165,
         "veto_threshold": -0.019,
         "vetoed": false,
         "unverified": [],
-        "rejection_score": 4.4073,
+        "rejection_score": 0.9877,
         "threshold": -1.233,
         "accepted": true
       },
       "top5": [
         {
-          "video_id": "V1",
-          "time_s": 0.0,
-          "score": -Infinity,
+          "video_id": "V2",
+          "time_s": 57.5,
+          "score": 2.6486,
           "winning_kind": "grid",
           "box": [
+            0.651,
             0.0,
-            0.0,
-            0.349,
+            1.0,
             0.6204
           ]
         },
         {
-          "video_id": "V1",
-          "time_s": 2.5,
-          "score": -Infinity,
+          "video_id": "V2",
+          "time_s": 54.0,
+          "score": 2.2947,
+          "winning_kind": "grid",
+          "box": [
+            0.651,
+            0.0,
+            1.0,
+            0.6204
+          ]
+        },
+        {
+          "video_id": "V2",
+          "time_s": 51.0,
+          "score": 2.1748,
           "winning_kind": "grid",
           "box": [
             0.3255,
@@ -290,38 +307,26 @@
           ]
         },
         {
-          "video_id": "V1",
-          "time_s": 5.0,
-          "score": -Infinity,
+          "video_id": "V2",
+          "time_s": 38.0,
+          "score": 1.8196,
           "winning_kind": "grid",
           "box": [
-            0.0,
+            0.651,
             0.3796,
-            0.349,
+            1.0,
             1.0
           ]
         },
         {
-          "video_id": "V1",
-          "time_s": 7.5,
-          "score": -Infinity,
-          "winning_kind": "motion",
+          "video_id": "V2",
+          "time_s": 48.5,
+          "score": 1.7711,
+          "winning_kind": "grid",
           "box": [
-            0.0,
-            0.7204,
-            0.1573,
-            1.0
-          ]
-        },
-        {
-          "video_id": "V1",
-          "time_s": 10.0,
-          "score": -Infinity,
-          "winning_kind": "motion",
-          "box": [
-            0.0,
-            0.7204,
-            0.1573,
+            0.3255,
+            0.3796,
+            0.6745,
             1.0
           ]
         }
@@ -348,19 +353,21 @@
         "cutoffs": {
           "anchor_runs_s": [
             [
-              55.0,
-              58.5
+              28.0,
+              35.5
             ]
           ]
         },
         "unresolved_anchors": [],
         "anchor_unresolved": false,
-        "order_unsatisfiable": true,
-        "fallback_reason": "no_frames_satisfy_order"
+        "order_unsatisfiable": false,
+        "fallback_reason": null
       }
     },
     {
       "id": "I03",
+      "status": "NOT_FOUND",
+      "error": null,
       "video_id": "V2",
       "time_s": 51.5,
       "score": 2.9752,

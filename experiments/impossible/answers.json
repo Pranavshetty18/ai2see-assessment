@@ -8,7 +8,10 @@
   },
   {
     "id": "I02",
-    "status": "NOT_FOUND"
+    "status": "FOUND",
+    "video_id": "V2",
+    "time_s": 57.5,
+    "score": 2.6486
   },
   {
     "id": "I03",

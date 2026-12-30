@@ -170,13 +170,6 @@ def test_text_cache_and_defaults():
     assert len(main._TEXT_EMB_CACHE) == 1
 
 
-def test_sustained_interval_needs_two_samples():
-    spike = np.array([0.1, 0.1, 0.9, 0.1, 0.1])
-    assert main.sustained_interval(spike) is None
-    sustained = np.array([0.1, 0.8, 0.85, 0.8, 0.1, 0.1])
-    assert main.sustained_interval(sustained) == (1, 3)
-
-
 def test_search_refuses_backend_mismatch(tmp_path):
     backend = main.FallbackBackend()
     images = [Image.new("RGB", (32, 32), (255, 0, 0))]
@@ -366,3 +359,193 @@ def test_anchor_hysteresis_first_last_impossible_reverse():
     before_rev, _ = main.temporal_allowed(np.zeros(20), [anchor[::-1].copy()],
                                           ["A"]*20, times, "before", "appears")
     assert set(np.where(after)[0]) == {19 - i for i in np.where(before_rev)[0]}
+
+
+# --- Post-submit code-review regressions ---------------------------------- #
+
+def test_impossible_order_with_action_verb_does_not_crash(tmp_path):
+    # Reproduced crash: no frame satisfies the order (white box is
+    # present from t=0) and the target has an action verb, so the
+    # all -inf score array reached np.min(scores[finite]).
+    backend = main.FallbackBackend()
+    images = ([Image.new("RGB", (64, 64), (255, 255, 255))] * 3
+              + [Image.new("RGB", (64, 64), (0, 0, 0))] * 9)
+    frames = [{"video_id": "V1", "time_s": i * 0.5} for i in range(12)]
+    main.save_index(tmp_path / "index", backend.embed_images(images),
+                    frames, images,
+                    {"model": backend.model_id, "backend": backend.name,
+                     "device": "cpu", "frames_processed": 12})
+    main.clear_search_caches()
+    queries = [
+        {"id": "BAD", "text": "Show a person bending over before "
+                              "the white box appears"},
+        {"id": "OK", "text": "Find a white box"},
+    ]
+    answers, picks = main.search_index(
+        tmp_path / "index", queries, backend, temporal_mode="order",
+        transition_mode="auto", rejection_mode="auto")
+    # The impossible query is NOT_FOUND and the other answer survives.
+    assert answers[0] == {"id": "BAD", "status": "NOT_FOUND"}
+    assert answers[1]["status"] == "FOUND"
+    assert picks[0]["order_unsatisfiable"] and picks[0]["status"] == "NOT_FOUND"
+    # Metrics for such a pick must be strict JSON (no -Infinity/NaN).
+    json.loads(main.dumps_json({"score": picks[0]["score"],
+                                "margin": picks[0]["margin_to_separated_runner_up"]}))
+
+
+def test_search_isolates_per_query_failures(tmp_path, monkeypatch):
+    backend = main.FallbackBackend()
+    images = [Image.new("RGB", (32, 32), (255, 255, 255))]
+    frames = [{"video_id": "V1", "time_s": 0.0}]
+    main.save_index(tmp_path / "index", backend.embed_images(images),
+                    frames, images,
+                    {"model": "x", "backend": backend.name, "device": "cpu",
+                     "frames_processed": 1})
+    real = main._search_index_impl
+
+    def flaky(index_dir, queries, *a, **kw):
+        if queries[0]["id"] == "BOOM":
+            raise RuntimeError("synthetic failure")
+        return real(index_dir, queries, *a, **kw)
+
+    monkeypatch.setattr(main, "_search_index_impl", flaky)
+    answers, picks = main.search_index(
+        tmp_path / "index",
+        [{"id": "BOOM", "text": "white"}, {"id": "OK", "text": "white"}],
+        backend)
+    assert answers[0] == {"id": "BOOM", "status": "NOT_FOUND"}
+    assert picks[0]["error"] == "synthetic failure"
+    assert answers[1]["status"] == "FOUND"
+
+
+def test_last_run_ignores_weak_late_blip():
+    # Real event peaks 4.0 at 5-7; a weak later blip peaks 1.6 (<70%
+    # of 4.0). "Last" must stay on the real event, else every
+    # "after X is gone" query becomes unsatisfiable.
+    curve = np.zeros(60)
+    curve[5:8] = [1.2, 4.0, 1.2]
+    curve[50:53] = [0.9, 1.6, 0.9]
+    assert main._peak_run(curve, select="last")[:2] == (5, 7)
+    assert main._peak_run(curve, select="first")[:2] == (5, 7)
+    # A credible repeat (>=70%) still counts as the last sighting.
+    curve[50:53] = [1.2, 3.0, 1.2]
+    assert main._peak_run(curve, select="last")[:2] == (50, 52)
+    # And a valid after-gone query keeps its allowed frames.
+    curve[50:53] = [0.9, 1.6, 0.9]
+    allowed, info = main.temporal_allowed(
+        np.zeros(60), [curve], ["A"] * 60, np.arange(60, dtype=float),
+        "after", "gone")
+    assert not info["order_unsatisfiable"] and allowed[20]
+
+
+def test_wording_rules():
+    # Phrasal "looking after" is not event order.
+    assert main.parse_temporal_query(
+        "Find a nurse looking after a child") is None
+    assert main.parse_temporal_query(
+        "Show a pedestrian after the bus is gone") is not None
+    # "traffic light" is a noun, not a lightness detail.
+    assert main.contrast_swap("a traffic light beside a red bus") == \
+        "a traffic light beside a blue truck"
+    # Grey/navy are detail cues like black.
+    assert main.zoom_weight_for_query("a grey coat") == main.DETAIL_ZOOM_WEIGHT
+    assert main.zoom_weight_for_query("a navy coat") == main.DETAIL_ZOOM_WEIGHT
+    assert main.zoom_weight_for_query("a black coat") == main.DETAIL_ZOOM_WEIGHT
+
+
+def test_direction_wording_variants(tmp_path):
+    frames, images = [], []
+    for i in range(9):
+        img = Image.new("RGB", (320, 180), (100, 100, 100))
+        from PIL import ImageDraw as _D
+        x = 260 - i * 25
+        _D.Draw(img).rectangle([x, 70, x + 30, 130], fill=(240, 240, 240))
+        images.append(img)
+        frames.append({"video_id": "V1", "time_s": i * 0.5})
+    backend = main.FallbackBackend()
+    main.save_index(tmp_path / "index", backend.embed_images(images),
+                    frames, images,
+                    {"model": "x", "backend": backend.name, "device": "cpu",
+                     "frames_processed": 9})
+    main.clear_search_caches()
+    _e, saved, _c, _v = main.load_index(tmp_path / "index")
+    for text in ("a person walks left", "a person walking to the left",
+                 "a person heading leftward"):
+        diag = main.direction_diagnostic(tmp_path / "index", saved, 4,
+                                         [0, 0, 1, 1], text)
+        assert diag is not None and diag["wanted"] == "left", text
+
+
+def test_json_safe_strict():
+    out = main.dumps_json({"a": float("-inf"), "b": float("nan"),
+                           "c": [1.5, np.float32(2.0)]})
+    assert json.loads(out) == {"a": None, "b": None, "c": [1.5, 2.0]}
+    assert "Infinity" not in out and "NaN" not in out
+
+
+def test_contact_sheet_marks_not_found_and_svg_size(tmp_path):
+    backend = main.FallbackBackend()
+    images = [Image.new("RGB", (64, 64), (255, 0, 0))]
+    frames = [{"video_id": "V1", "time_s": 0.0, "thumb": "thumbs/V1_00000.jpg"}]
+    main.save_index(tmp_path / "index",
+                    backend.embed_images(images)[:, None, :],
+                    [dict(frames[0])], images,
+                    {"model": "x", "backend": backend.name, "device": "cpu",
+                     "frames_processed": 1})
+    _e, saved, _c, _v = main.load_index(tmp_path / "index")
+    pick = {"query": {"id": "QX", "text": "impossible order"},
+            "frame": saved[0], "score": float("-inf"),
+            "status": "NOT_FOUND", "order_unsatisfiable": True,
+            "winning_view": {"kind": "full", "box": [0, 0, 1, 1]}}
+    sheet = tmp_path / "sheet.jpg"
+    main.make_contact_sheet(tmp_path / "index", [pick], sheet)
+    svg = main.write_contact_sheet_svg(sheet)
+    with Image.open(sheet) as img:
+        w, h = img.size
+    head = svg.read_text()[:200]
+    assert f'width="{w}" height="{h}"' in head
+    assert f'viewBox="0 0 {w} {h}"' in head
+
+
+def test_index_skips_unreadable_video(tmp_path):
+    import cv2
+    videos = tmp_path / "videos"; videos.mkdir()
+    (videos / "Vbad.mp4").write_bytes(b"not a video at all")
+    writer = cv2.VideoWriter(str(videos / "Vgood.mp4"),
+                             cv2.VideoWriter_fourcc(*"mp4v"), 10, (64, 64))
+    assert writer.isOpened()
+    for _ in range(20):
+        writer.write(np.full((64, 64, 3), 200, np.uint8))
+    writer.release()
+    rc = main.main(["index", "--videos", str(videos),
+                    "--out", str(tmp_path / "index"),
+                    "--backend", "fallback", "--preprocess", "letterbox"])
+    assert rc == 0
+    config = json.loads((tmp_path / "index" / "config.json").read_text())
+    assert [s["file"] for s in config["skipped_videos"]] == ["Vbad.mp4"]
+    assert list(config["videos"]) == ["Vgood"]
+    assert config["frames_processed"] > 0
+
+
+def test_search_single_pass_unless_benchmark(tmp_path):
+    backend = main.FallbackBackend()
+    images = [Image.new("RGB", (32, 32), (255, 255, 255))]
+    frames = [{"video_id": "V1", "time_s": 0.0}]
+    main.save_index(tmp_path / "index", backend.embed_images(images),
+                    frames, images,
+                    {"model": backend.model_id, "backend": backend.name,
+                     "device": "cpu", "frames_processed": 1})
+    queries = tmp_path / "q.json"
+    queries.write_text(json.dumps([{"id": "Q", "text": "white box"}]))
+    for extra, expect_bench in (([], False), (["--benchmark"], True)):
+        out = tmp_path / ("bench" if expect_bench else "plain") / "a.json"
+        rc = main.main(["search", "--index", str(tmp_path / "index"),
+                        "--queries", str(queries), "--out", str(out),
+                        "--temporal-mode", "off", "--transition-mode", "off",
+                        "--rejection-mode", "off"] + extra)
+        assert rc == 0
+        metrics = json.loads((out.parent / "metrics.json").read_text())
+        assert metrics["latency"]["benchmark"] is expect_bench
+        assert len(metrics["latency"]["warm_pass_runs_s"]) == \
+            (3 if expect_bench else 0)
+        assert (out.parent / "contact_sheet.svg").exists()

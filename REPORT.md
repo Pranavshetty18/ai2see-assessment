@@ -14,24 +14,27 @@ git-ignored). New queries need no source edits: order/direction
 handling is parsed from query text, with no per-query or per-video
 constants.
 
-## Headline: fresh queries first
+## Headline: rewording test, honestly labelled
 
-On 20 fresh queries authored before the run (10 present, 10 absent,
-never tuned against): **8/10 present kept, 7/10 absent rejected,
-75% balanced** (95% range roughly 53-89% at n=20). The 8 kept picks
-are also the right moment, not just `FOUND`: they land on the same
-eye-verified evidence as their public equivalents (bus, cyclist
-31.0 s, pink-bench sitter, backpack, hydrant, snack packets, red
-top, benches). Lost: drink dispensers and sign (genuine, rejected);
-false `FOUND`: red bicycle, elephant, dog — all "right place,
-missing object". Public Q01-Q24 below were developed against, so
-their higher score is secondary: **±2 s tolerance 20/20 present +
-3/4 absent = 23/24; strict 19/20 + 3/4 = 22/24** (Q13 at 9.0 s is
-1 s before the 10-12 s getting-up window). Zoom vs letterbox on
-the fresh set, same search defaults: zoom 75% balanced, letterbox
-4/10 present kept + 7/10 absent rejected = 55% (caveat: rejection
-thresholds were calibrated on zoom fused-z scores, handicapping
-letterbox cosines; `experiments/fresh_letterbox/`).
+Post-submit code review relabelled this set: it is a **rewording
+test, not fresh queries**. F01-F14 reword public queries (F03 is
+identical to Q03 after cleaning), F15 matches a synthetic
+calibration negative and F16 is a close variant; only F17-F20 are
+new subjects, and they score 2/4. On the full 20 (10 present, 10
+absent, run once): **8/10 present kept, 7/10 absent rejected, 75%
+balanced**. The 8 kept picks are also the right moment, not just
+`FOUND`. What it actually shows is wording fragility: Q08 and Q15
+pass, but their rewordings F07 (drink dispensers) and F10 (sign)
+are rejected. False `FOUND`: red bicycle, elephant, dog — all
+"right place, missing object". Public Q01-Q24 below were developed
+against: **±2 s tolerance 20/20 present + 3/4 absent = 23/24;
+strict 19/20 + 3/4 = 22/24** (Q13 at 9.0 s is 1 s before the
+10-12 s getting-up window). Neither number estimates unseen-video
+performance; that needs new footage with queries written blind.
+Zoom vs letterbox on the rewording set, same search defaults: zoom
+75% balanced, letterbox 4/10 present kept + 7/10 absent rejected =
+55% (caveat: rejection thresholds were calibrated on zoom fused-z
+scores, handicapping letterbox cosines; `experiments/fresh_letterbox/`).
 
 ## Event order
 
@@ -51,9 +54,10 @@ order. An anchor curve with prominence below a generic threshold
 invented, the fallback and reason are logged in `metrics.json`.
 Transition verbs are read from the target only, and temporal picks
 are verified against the target text/curve, not the anchor words.
-Direction ("walking left") gets a diagnostic, not a ranking term:
-centroid track of |frame − median thumbnail| inside the winning box
-over ±2 s, logged per pick.
+Direction ("walking left") gets a centroid track of
+|frame − median thumbnail| inside the winning box over ±2 s, logged
+per pick; it is not a ranking term, but a clear opposite track
+(|dx| > 0.15) vetoes the pick.
 
 Results (eye-verified at full resolution; baseline = Stage 3 system
 on all 24, preserved in `experiments/stage4_baseline/`):
@@ -75,12 +79,19 @@ high threshold, extended to a looser one) + 1 s guard, first run
 for before-appears, last run for after-gone: cyclist run is now
 28.0-35.5 s (seen ~28 s to at least 35 s; was 30.5-34.5 s), bus
 foreground run 13.5-22.5 s; bending run stays 30-31 s (curve is
-sharp; guard still keeps the target out of the bend). Impossible
-orders (`experiments/impossible/`): bus after cyclist gone ->
-`NOT_FOUND`; pedestrian walking *right* after bus/bicycle gone ->
-`NOT_FOUND` (clear opposite direction track now vetoes); cyclist
-before the bus appears -> false `FOUND` at V2 10.5 s (no cyclist
-there; rejection passed scene texture) — 2/3, disclosed. A
+sharp; guard still keeps the target out of the bend). First/last
+runs must peak at >=70% of the strongest run (post-submit fix: a
+weak cyclist blip at 55-58.5 s previously counted as the last
+sighting). Impossible orders (`experiments/impossible/`, rerun
+after that fix): pedestrian walking *right* after bus/bicycle gone
+-> `NOT_FOUND` (clear opposite direction track vetoes); cyclist
+before the bus appears -> false `FOUND` at V2 10.5 s, and bus after
+cyclist gone -> false `FOUND` at V2 57.5 s (the order window is now
+correctly satisfiable, but no bus crosses the lift then; rejection
+passed scene texture). It was previously `NOT_FOUND` only by luck,
+via the weak late run — so impossible orders are **1/3**, disclosed.
+The same fix means a valid "pedestrian after the cyclist is gone"
+is no longer wrongly rejected. A
 synthetic reverse-time test (flipped curve swaps before/after
 allowed sets) is in the test suite.
 
@@ -158,7 +169,8 @@ per-query median 0.477 s, p95 0.557 s, cold first pass 30.42 s).
   Evidence: thread/batch profile above; benchmark 4.1× warm median,
   1.6× cache-cold, answers unchanged except temporal fixes.
 - **Changed:** direction from motion-crop centroids / optical flow
-  → median-background diff-centroid track, diagnostic only.
+  → median-background diff-centroid track (diagnostic; only a clear
+  opposite track vetoes, never a ranking term).
   Evidence: motion-crop centres jump between parked objects;
   thumbnail optical flow at Q24 pointed right (+4.0 px median) for a
   leftward walker; diff-centroid tracks moved left for Q05/Q24 and
@@ -170,7 +182,7 @@ per-query median 0.477 s, p95 0.557 s, cold first pass 30.42 s).
   prominence 0.32 with peak at 10.5 s would have produced a
   confident, wrong arrival time.
 
-Tests: 25/25 synthetic (`python -m pytest -q`), including temporal
+Tests: 33/33 synthetic (`python -m pytest -q`), including temporal
 parsing (prefix/before/appears/gone/foreground), same-video and
 unresolved-anchor masks, direction centroid track, and prompt
 cache. Only Python + PyTorch + OpenCV + Transformers; no TensorRT,

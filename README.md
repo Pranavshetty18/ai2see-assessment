@@ -22,10 +22,11 @@ Jetson, DeepStream or ROS.
   OpenCV motion crops vs the median background (people/actions),
   fused by per-kind z-normalisation with a query-adaptive weight
   (tuned on Q01-Q13, disclosed; `--fusion-weight` ablates it).
-  Zoom is default because on the fresh 20 queries it scored 75%
-  balanced vs 55% for letterbox under the same search defaults
-  (caveat: rejection was calibrated on zoom scores, so letterbox is
-  handicapped; see REPORT.md). `--preprocess letterbox` remains for
+  Zoom is default because on the 20-query rewording test (below) it
+  scored 75% balanced vs 55% for letterbox under the same search
+  defaults (caveats: rejection was calibrated on zoom scores, so
+  letterbox is handicapped, and the set is mostly rewordings of
+  public queries, not fresh footage; see REPORT.md). `--preprocess letterbox` remains for
   fast indexing (94.5 s vs 822.7 s, 7.3 MB vs 17.1 MB).
 - **Search**: temporal order, transition scoring and rejection are
   **on by default**; each is switchable off for ablation
@@ -40,8 +41,13 @@ Jetson, DeepStream or ROS.
 
 ## Headline results (see REPORT.md for detail)
 
-- **Fresh queries (the number to trust): 8/10 present kept, 7/10
-  absent rejected, 75% balanced** (95% range roughly 53-89% at n=20).
+- **Rewording test (not fresh footage): 8/10 present kept, 7/10
+  absent rejected, 75% balanced.** F01-F14 reword public queries
+  (F03 is identical to Q03 after cleaning), F15/F16 match synthetic
+  calibration negatives, and only F17-F20 are new subjects (2/4
+  rejected). It measures wording robustness -- Q08/Q15 pass but
+  their rewordings F07/F10 are rejected -- not generalisation to
+  unseen videos. That still needs new footage.
 - Public Q01-Q24 (developed against): 20/20 present and 3/4 absent
   at ±2 s tolerance (23/24); strict scoring 19/20 + 3/4 (22/24),
   Q13 pick 1 s early. Q20 is a disclosed false `FOUND`.
@@ -53,6 +59,8 @@ Jetson, DeepStream or ROS.
 
 `REPORT.md` two-page Stage 4 report · `HISTORY.md` Stages 1-3 notes
 (historical defaults/test counts) · `NOTES.md` design log ·
-`experiments/` baselines, ablations, benchmarks, fresh/impossible
+`UNSEEN.md` unseen-video readiness · `LIMITATIONS.md` failure taxonomy ·
+`EVIDENCE_LEDGER.md` per-query auditable evidence (generated from
+metrics) · `experiments/` baselines, ablations, benchmarks, rewording/impossible
 query results · `tests/` synthetic tests, no footage needed:
-`python -m pytest -q` (25/25).
+`python -m pytest -q` (33/33).

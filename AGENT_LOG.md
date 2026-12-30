@@ -112,3 +112,13 @@ One instruction, one check, one decision (per the brief).
   measured configuration so the two commands reproduce the system.
 
 - Stage4 refinement: implemented Claude fixes 1-6 + event edges/first-last/impossible/reverse; impossible set 2/3 (cyclist-before-bus false FOUND disclosed).
+
+- Post-submit Claude code review: reproduced crash (impossible order
+  + bending), weak late cyclist run, four-pass search, bad-video
+  abort, invalid JSON, contact-sheet/SVG marking, fresh-set
+  mislabelling, wording-rule gaps. All fixed with regression tests;
+  fresh20 relabelled rewording test in README/REPORT/comparison.
+  Check run: pytest 33/33.
+- Impossible-order set rerun after the 70% run fix: 1/3 (I02 bus-
+  after-cyclist now false FOUND V2 57.5s; previously NOT_FOUND only
+  via the weak late run). Q01-Q24 answers verified identical.

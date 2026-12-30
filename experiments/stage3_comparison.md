@@ -1,6 +1,6 @@
 # Stage 3 baseline vs rejection (all 20 queries)
 
-Baseline = Stage 2 system (zoom index + transition auto), always FOUND, saved in `experiments/stage3_baseline/` before any Stage 3 change. Truth for Q14-Q20 eye-verified at full resolution: Q15 sign on pole (V1), Q17 light handbag beside seated person in light top (V1 58s), Q19 sunglasses customer at snack table (V4 ~50-52s) are present; Q14 cyclist-in-gym, Q16 yellow bus (bus is white), Q18 yellow helmet, Q20 red bicycle by pink bench are absent near-matches. Q14-Q20 are no longer held out after review; fresh queries below are the held-out number.
+Baseline = Stage 2 system (zoom index + transition auto), always FOUND, saved in `experiments/stage3_baseline/` before any Stage 3 change. Truth for Q14-Q20 eye-verified at full resolution: Q15 sign on pole (V1), Q17 light handbag beside seated person in light top (V1 58s), Q19 sunglasses customer at snack table (V4 ~50-52s) are present; Q14 cyclist-in-gym, Q16 yellow bus (bus is white), Q18 yellow helmet, Q20 red bicycle by pink bench are absent near-matches. Q14-Q20 are no longer held out after review; the set below was later relabelled a rewording test (mostly rewordings of public queries), not a held-out fresh set.
 
 ## Refined rejection (after external review)
 
@@ -21,4 +21,4 @@ All 20: **16/16 genuine kept, 3/4 absent rejected, 19/20 decisions, balanced ave
 
 ## Fresh queries, run once
 
-`queries_fresh20.json` (10 present, 10 absent: 6 near-matches, 4 missing subjects; labels in `fresh_labels.json`, authored before the run, never used for fitting): **8/10 genuine kept (F07 vetoed, F10 below threshold), 7/10 absent rejected (F13 red bicycle, F17 elephant, F20 dog false FOUND), balanced 75%** vs 50% always-FOUND. Results in `experiments/fresh/`. This, not 19/20, is the honest generalisation estimate.
+`queries_fresh20.json` (10 present, 10 absent; labels in `fresh_labels.json`, authored before the run, never used for fitting): **8/10 genuine kept (F07 vetoed, F10 below threshold), 7/10 absent rejected (F13 red bicycle, F17 elephant, F20 dog false FOUND), balanced 75%** vs 50% always-FOUND. Results in `experiments/fresh/`. **Relabelled post-submit:** F01-F14 reword public queries (F03 identical to Q03 after cleaning), F15/F16 match synthetic calibration negatives, only F17-F20 are new (2/4). This is a wording-robustness test, not a generalisation estimate.

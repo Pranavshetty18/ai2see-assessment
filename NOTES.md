@@ -226,3 +226,15 @@ Tests: see Stage 2 refinement (17/17).
   Index 480 frames, 5261 views, 822.7s, 17,094,354 bytes.
 - Defaults now zoom/order/auto/auto; same two commands. Tests 24/24.
   REPORT.md is the two-page submission report.
+
+## Post-submit code review (30 Dec 2026)
+- Fresh set relabelled rewording test (see REPORT.md); only F17-F20
+  new, 2/4. Unseen-video estimate still outstanding (new footage,
+  blind queries).
+- Bugs fixed with regression tests: empty-transition crash +
+  per-query isolation, weak late anchor run (70% peak rule),
+  four-pass search -> --benchmark, unreadable-video skip + rollback,
+  strict JSON, contact-sheet NOT_FOUND marking + SVG size, wording
+  rules (looking after / walks left / traffic light / grey-navy).
+  Direction is diagnostic plus clear-opposite veto, not diagnostic
+  only. Tests 33/33.

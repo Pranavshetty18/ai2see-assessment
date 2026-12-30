@@ -120,3 +120,34 @@
 - Letterbox on fresh20: 55% balanced (calibration caveat) vs zoom 75%.
 - README = current system only; stage history moved to HISTORY.md.
 - Anchor hysteresis edges + 1s guard, first/last run selection, impossible order -> NOT_FOUND, clear opposite direction veto, reverse-time test. Tests 25/25. Q01-Q24 answers unchanged.
+
+## Post-submit code-review fixes (30 Dec 2026)
+- "Fresh 20" relabelled a rewording test everywhere (F01-F14 reword
+  public queries, F03 identical to Q03, F15/F16 calibration-negative
+  variants, only F17-F20 new at 2/4); 75% balanced is wording
+  robustness, not unseen-video generalisation.
+- Crash fixed: unsatisfiable order + action verb no longer reaches
+  np.min on an all -inf array; per-query failures return NOT_FOUND
+  without losing other answers.
+- Anchor first/last run now requires >=70% of the strongest run's
+  prominence (weak late cyclist blip no longer counts as last sighting).
+- Search runs one pass by default; 1 warm-up + 3 timed passes moved
+  behind --benchmark. Unreadable videos are skipped with a warning
+  and recorded in config.json skipped_videos.
+- Strict JSON everywhere (non-finite -> null; impossible/metrics.json
+  repaired); contact sheet marks every NOT_FOUND (order/direction/
+  error, not only rejection); contact_sheet.svg regenerated at true
+  image size via write_contact_sheet_svg.
+- Wording rules: "looking after" is not event order; walks/walking
+  to the left/leftward direction; "traffic light" protected in
+  contrast swaps; grey/navy/etc. are detail cues. Dead
+  sustained_interval removed. Tests 33/33.
+- Impossible-order set rerun after the 70% run fix: 1/3 (I02 bus-
+  after-cyclist now false FOUND V2 57.5s; previously NOT_FOUND only
+  via the weak late run). Q01-Q24 answers verified identical.
+
+## Post-submit review docs (30 Dec 2026)
+- UNSEEN.md (what transfers, what breaks, adaptation, blind-test protocol),
+  LIMITATIONS.md (failure taxonomy), EVIDENCE_LEDGER.md +
+  experiments/make_evidence_ledger.py (per-query pick/margin/rejection/
+  temporal/direction record from metrics.json).

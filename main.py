@@ -15,8 +15,9 @@ loses ~44% of its width before embedding; ``--preprocess`` therefore offers
 and ``tiles`` (3 overlapping square tiles, max score across tiles).
 Stage 2 adds ``zoom`` (full + 2x3 grid + motion crops, per-kind z fusion)
 and ``split`` (same views, embeddings reused for unchanged tiles /
-duplicate motion crops). Letterbox remains the default: zoom gained one
-strict query for ~8.7x indexing time on its tuning queries. Embeddings are L2-normalised and saved
+duplicate motion crops). Zoom is the Stage 4 default (see
+DEFAULT_PREPROCESS below); letterbox remains switchable and much
+cheaper to index. Embeddings are L2-normalised and saved
 (``index.npz`` + ``metadata.json`` + thumbnails + ``config.json`` with model
 revision, package versions, video SHA-256 and every preprocessing choice).
 A query is cleaned (leading "Find/Show" removed), embedded under three prompt
@@ -25,9 +26,9 @@ templates whose embeddings are averaged, and scored by cosine similarity
 in metrics.json), lightly smoothed over neighbouring sampled frames of
 the same video (0.25/0.5/0.25; ``--no-smoothing`` disables). The reported
 ``score`` is a ranking score, not a probability.
-``--transition-mode auto`` adds a before/after pose-change curve for
-action verbs (getting up, bending); off by default. Stage 3 adds
-``--rejection-mode auto``: a candidate pick must survive
+``--transition-mode auto`` (default) adds a before/after pose-change
+curve for action verbs (getting up, bending). Stage 3 adds
+``--rejection-mode auto`` (default): a candidate pick must survive
 contrast/erase/joint-evidence checks (see rejection_features) or the
 answer is ``{"id": ..., "status": "NOT_FOUND"}``. Stage 4 makes the
 measured configuration the default (zoom index, temporal order,
@@ -56,8 +57,10 @@ DeepStream or ROS.
 from __future__ import annotations
 
 import argparse
+import base64
 import hashlib
 import json
+import math
 import os
 import platform
 import re
@@ -91,6 +94,10 @@ DETAIL_ZOOM_WEIGHT = 0.90  # colour/attribute-detail queries: trust zoom
 # CLIP patch (green shoes, orange packets); scene queries have none.
 DETAIL_CUES = {"red", "pink", "orange", "yellow", "green", "blue",
                "purple", "brown", "black", "white", "silver", "gold",
+               "grey", "gray", "navy", "beige", "cream", "tan", "maroon",
+               "teal", "turquoise", "olive", "magenta", "cyan", "violet",
+               "indigo", "khaki", "burgundy", "lavender", "mint", "peach",
+               "coral", "amber", "bronze", "copper", "charcoal", "ivory",
                "camouflage", "striped", "spotted", "plaid"}
 MAX_MOTION_CROPS = 4
 BACKEND_ALIASES = {"clip": "transformers-clip", "open-clip": "open-clip",
@@ -105,6 +112,30 @@ def l2_normalise(x: np.ndarray) -> np.ndarray:
     norms = np.linalg.norm(x, axis=-1, keepdims=True)
     norms[norms == 0] = 1.0
     return x / norms
+
+
+def json_safe(obj):
+    """Recursively make obj strict-JSON safe: non-finite floats -> None.
+
+    ``json.dumps`` otherwise emits ``-Infinity``/``NaN``, which strict
+    JSON parsers reject (found in experiments/impossible/metrics.json,
+    where an unsatisfiable order left every score at -inf).
+    """
+    if isinstance(obj, dict):
+        return {k: json_safe(v) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple)):
+        return [json_safe(v) for v in obj]
+    if isinstance(obj, (np.floating, float)):
+        return float(obj) if math.isfinite(float(obj)) else None
+    if isinstance(obj, (np.integer,)):
+        return int(obj)
+    if isinstance(obj, (np.bool_,)):
+        return bool(obj)
+    return obj
+
+
+def dumps_json(obj, **kw) -> str:
+    return json.dumps(json_safe(obj), allow_nan=False, **kw)
 
 
 def clean_query(text: str) -> str:
@@ -597,9 +628,9 @@ def save_index(out_dir: Path, embeddings: np.ndarray, frames: list[dict],
         video_ids=np.array([f["video_id"] for f in frames]),
         times=np.array([f["time_s"] for f in frames], dtype=np.float64),
     )
-    (out_dir / "metadata.json").write_text(json.dumps(frames, indent=2))
+    (out_dir / "metadata.json").write_text(dumps_json(frames, indent=2))
     if views is not None:
-        (out_dir / "views.json").write_text(json.dumps(views, indent=2))
+        (out_dir / "views.json").write_text(dumps_json(views, indent=2))
     config = dict(config)
     config["embeddings_file_bytes"] = (out_dir / "index.npz").stat().st_size
     config["thumbnails_bytes"] = sum(
@@ -607,8 +638,8 @@ def save_index(out_dir: Path, embeddings: np.ndarray, frames: list[dict],
     config["index_bytes"] = sum(
         p.stat().st_size for p in out_dir.rglob("*") if p.is_file())
     # index_bytes excludes config.json itself (written next); add its size.
-    config["index_bytes"] += len(json.dumps(config, indent=2))
-    (out_dir / "config.json").write_text(json.dumps(config, indent=2))
+    config["index_bytes"] += len(dumps_json(config, indent=2))
+    (out_dir / "config.json").write_text(dumps_json(config, indent=2))
 
 
 _INDEX_CACHE: dict = {}
@@ -710,74 +741,94 @@ def cmd_index(args) -> int:
             embed_s += time.perf_counter() - t0
             pending.clear()
 
+    skipped_videos = []
     for path in paths:
-        video_id = path.stem  # files are named by video ID, per the brief
-        info: dict = {"sha256": sha256_file(path)}
-        background = None
-        if args.preprocess in ("zoom", "split"):
-            # Pass 1: median background (downscaled grey) for motion crops.
-            import cv2
-            stack = []
-            for _t, image in sample_video(path, args.fps, info):
-                small = image.resize((480, max(1, round(480 * image.height
-                                                         / image.width))))
-                stack.append(np.asarray(small))
-            if stack:
-                background = np.median(np.stack(stack), axis=0).astype(np.uint8)
-            info["motion_background"] = "median of sampled frames (480px colour)"
-        count = 0
-        # Split-mode reuse state, reset per video.
-        last_tile_sig: dict[tuple, np.ndarray] = {}
-        last_tile_job: dict[tuple, int] = {}
-        prev_motion: list[tuple[list, int]] = []  # (box, job) previous frame
-        for time_s, image in sample_video(path, args.fps, info):
-            frame_idx = len(frames)
-            frame_motion: list[tuple[list, int]] = []
-            for v in preprocess_views(image, args.preprocess, background):
-                views_meta.append({"frame_idx": frame_idx, "kind": v["kind"],
-                                   "box": v["box"]})
-                reuse_job = None
-                if args.preprocess == "split" and v["kind"] == "grid":
-                    sig = np.asarray(v["image"].resize((32, 32))).astype(np.float32)
-                    key = tuple(v["box"])
-                    if key in last_tile_sig and \
-                            np.abs(sig - last_tile_sig[key]).mean() <= 4.0:
-                        reuse_job = last_tile_job[key]
+        # One unreadable video must not lose the whole index: snapshot
+        # lengths, and roll this video back out on any failure.
+        _snap = (len(frames), len(thumbs), len(views_meta), len(view_job),
+                 len(pending), len(embed_chunks), n_jobs)
+        try:
+            video_id = path.stem  # files are named by video ID, per the brief
+            info: dict = {"sha256": sha256_file(path)}
+            background = None
+            if args.preprocess in ("zoom", "split"):
+                # Pass 1: median background (downscaled grey) for motion crops.
+                import cv2
+                stack = []
+                for _t, image in sample_video(path, args.fps, info):
+                    small = image.resize((480, max(1, round(480 * image.height
+                                                             / image.width))))
+                    stack.append(np.asarray(small))
+                if stack:
+                    background = np.median(np.stack(stack), axis=0).astype(np.uint8)
+                info["motion_background"] = "median of sampled frames (480px colour)"
+            count = 0
+            # Split-mode reuse state, reset per video.
+            last_tile_sig: dict[tuple, np.ndarray] = {}
+            last_tile_job: dict[tuple, int] = {}
+            prev_motion: list[tuple[list, int]] = []  # (box, job) previous frame
+            for time_s, image in sample_video(path, args.fps, info):
+                frame_idx = len(frames)
+                frame_motion: list[tuple[list, int]] = []
+                for v in preprocess_views(image, args.preprocess, background):
+                    views_meta.append({"frame_idx": frame_idx, "kind": v["kind"],
+                                       "box": v["box"]})
+                    reuse_job = None
+                    if args.preprocess == "split" and v["kind"] == "grid":
+                        sig = np.asarray(v["image"].resize((32, 32))).astype(np.float32)
+                        key = tuple(v["box"])
+                        if key in last_tile_sig and \
+                                np.abs(sig - last_tile_sig[key]).mean() <= 4.0:
+                            reuse_job = last_tile_job[key]
+                        else:
+                            last_tile_sig[key] = sig
+                    elif args.preprocess == "split" and v["kind"] == "motion":
+                        for prev_box, prev_job in prev_motion:
+                            if _iou(v["box"], prev_box) > 0.7:
+                                reuse_job = prev_job
+                                break
+                    if reuse_job is not None:
+                        view_job.append(reuse_job)
+                        job = reuse_job
                     else:
-                        last_tile_sig[key] = sig
-                elif args.preprocess == "split" and v["kind"] == "motion":
-                    for prev_box, prev_job in prev_motion:
-                        if _iou(v["box"], prev_box) > 0.7:
-                            reuse_job = prev_job
-                            break
-                if reuse_job is not None:
-                    view_job.append(reuse_job)
-                    job = reuse_job
-                else:
-                    view_job.append(n_jobs)
-                    job = n_jobs
-                    n_jobs += 1
-                    pending.append(v["image"])
-                    if len(pending) >= 256:
-                        flush_pending()
-                if args.preprocess == "split" and v["kind"] == "grid" \
-                        and reuse_job is None:
-                    last_tile_job[tuple(v["box"])] = job
-                if v["kind"] == "motion":
-                    frame_motion.append((v["box"], job))
-            prev_motion = frame_motion
-            frames.append({"video_id": video_id,
-                           "time_s": round(float(time_s), 3)})
-            thumb = image.copy()
-            thumb.thumbnail((320, 320))
-            thumbs.append(thumb)
-            count += 1
-        info["frames_sampled"] = count
-        video_info[video_id] = info
-        print(f"{video_id}: sampled {count} frames at ~{args.fps} fps "
-              f"({args.preprocess})")
+                        view_job.append(n_jobs)
+                        job = n_jobs
+                        n_jobs += 1
+                        pending.append(v["image"])
+                        if len(pending) >= 256:
+                            flush_pending()
+                    if args.preprocess == "split" and v["kind"] == "grid" \
+                            and reuse_job is None:
+                        last_tile_job[tuple(v["box"])] = job
+                    if v["kind"] == "motion":
+                        frame_motion.append((v["box"], job))
+                prev_motion = frame_motion
+                frames.append({"video_id": video_id,
+                               "time_s": round(float(time_s), 3)})
+                thumb = image.copy()
+                thumb.thumbnail((320, 320))
+                thumbs.append(thumb)
+                count += 1
+            if count == 0:
+                raise RuntimeError("no frames could be sampled")
+            info["frames_sampled"] = count
+            video_info[video_id] = info
+            print(f"{video_id}: sampled {count} frames at ~{args.fps} fps "
+                  f"({args.preprocess})")
+        except Exception as exc:  # unreadable/corrupt video: skip it
+            del frames[_snap[0]:]; del thumbs[_snap[1]:]
+            del views_meta[_snap[2]:]; del view_job[_snap[3]:]
+            if len(embed_chunks) == _snap[5]:
+                del pending[_snap[4]:]; n_jobs = _snap[6]
+            # else: some views were already embedded; those job rows
+            # simply go unreferenced (view_job no longer points at them).
+            skipped_videos.append({"file": path.name, "error": str(exc)})
+            print(f"WARNING: skipping unreadable video {path.name}: {exc}",
+                  file=sys.stderr)
+            continue
     if not frames:
-        print("No frames sampled.", file=sys.stderr)
+        print(f"No frames sampled ({len(skipped_videos)} video(s) skipped).",
+              file=sys.stderr)
         return 2
     flush_pending()
     job_embeddings = np.concatenate(embed_chunks, axis=0)
@@ -794,8 +845,8 @@ def cmd_index(args) -> int:
         "torch_threads": getattr(backend, "threads", None),
         "preprocess": args.preprocess,
         "views_total": len(views_meta),
-        "embedded_views": int(n_jobs),
-        "reused_views": int(len(views_meta) - n_jobs),
+        "embedded_views": int(len(set(view_job))),
+        "reused_views": int(len(views_meta) - len(set(view_job))),
         "views_by_kind": kinds,
         "views_per_frame": round(len(views_meta) / len(frames), 3),
         "sample_fps": args.fps,
@@ -808,6 +859,7 @@ def cmd_index(args) -> int:
                    else "max cosine across views"),
         "frames_processed": len(frames),
         "videos": video_info,
+        "skipped_videos": skipped_videos,
         "embedding_dim": int(embeddings.shape[1]),
         "indexing_time_s": round(elapsed, 3),
         "embed_time_s": round(embed_s, 3),
@@ -821,14 +873,14 @@ def cmd_index(args) -> int:
     save_index(Path(args.out), embeddings, frames, thumbs, config,
                views=views_meta)
     saved = json.loads((Path(args.out) / "config.json").read_text())
-    print(json.dumps(saved, indent=2))
+    print(dumps_json(saved, indent=2))
     print(f"Index written to {args.out} ({saved['index_bytes'] / 1e6:.2f} MB, "
           f"{len(frames)} frames, {elapsed:.1f}s)")
     return 0
 
 
 # --------------------------------------------------------------------------- #
-# Temporal-order experiment (switchable, off by default)
+# Temporal-order handling (switchable; on by default in Stage 4)
 # --------------------------------------------------------------------------- #
 def _anchor_event(clause: str):
     """(anchor_phrase, event) from an anchor clause.
@@ -875,6 +927,12 @@ def parse_temporal_query(text: str):
         match = re.search(r"\b(after|before|once)\b\s+(.+)$", cleaned,
                           flags=re.I)
         if not match:
+            return None
+        # "a nurse looking after a child" / "taking care after..." --
+        # "after" is a phrasal-verb particle here, not event order.
+        if match.group(1).lower() == "after" and re.search(
+                r"\b(look|looks|looking|looked|take|takes|taking|took)\s+"
+                r"(care\s+)?$", cleaned[:match.start()], flags=re.I):
             return None
         when = "before" if match.group(1).lower() == "before" else "after"
         target = cleaned[:match.start()].strip(" ,")
@@ -929,19 +987,33 @@ def _anchor_runs(scores: np.ndarray):
     return runs, peak - median
 
 
+# A later/earlier run only counts as the same event reappearing if it
+# peaks at >=70% of the strongest run's prominence. Without this, a
+# weak late blip (cyclist curve at 55-58.5 s, long after the real
+# 28-35.5 s crossing) became "the last cyclist" and made every
+# "after the cyclist is gone" query unsatisfiable.
+ANCHOR_RUN_MIN_PEAK_FRAC = 0.70
+
+
 def _peak_run(scores: np.ndarray, select: str = "strongest"):
     """(first,last,prominence) of an anchor run, hysteresis edges.
 
     select: "first" (before X appears / after X arrives),
-    "last" (after X is gone), or "strongest" (default).
+    "last" (after X is gone), or "strongest" (default). First/last
+    are taken only among runs peaking at >=70% of the strongest
+    run's prominence (see ANCHOR_RUN_MIN_PEAK_FRAC).
     """
     runs, prom = _anchor_runs(scores)
     if not runs:
         c = int(np.argmax(scores)); return c, c, prom
-    if select == "first":
-        first, last = runs[0]
-    elif select == "last":
-        first, last = runs[-1]
+    if select in ("first", "last"):
+        median = float(np.median(scores))
+        strongest = max(float(np.max(scores[a:b + 1])) - median
+                        for a, b in runs)
+        credible = [(a, b) for a, b in runs
+                    if float(np.max(scores[a:b + 1])) - median
+                    >= ANCHOR_RUN_MIN_PEAK_FRAC * strongest]
+        first, last = credible[0] if select == "first" else credible[-1]
     else:
         first, last = max(runs, key=lambda r: np.max(scores[r[0]:r[1]+1]))
     return first, last, prom
@@ -1033,35 +1105,6 @@ def temporal_allowed(full_scores, anchor_curves, video_ids, times,
             "fallback_reason": reason}
     return allowed, info
 
-
-def sustained_interval(scores: np.ndarray):
-    """First/last sustained above-threshold run (hysteresis), or None.
-
-    High threshold = median + 0.5*(max-median); low = median + 0.25*(...).
-    A run must span >=2 samples above low and peak above high, so a single
-    spike does not count as the event.
-    """
-    if len(scores) == 0:
-        return None
-    median, peak = float(np.median(scores)), float(np.max(scores))
-    if peak <= median:
-        return None
-    high = median + 0.5 * (peak - median)
-    low = median + 0.25 * (peak - median)
-    runs, start = [], None
-    for i, s in enumerate(scores):
-        if s > low and start is None:
-            start = i
-        elif s <= low and start is not None:
-            runs.append((start, i - 1))
-            start = None
-    if start is not None:
-        runs.append((start, len(scores) - 1))
-    runs = [(a, b) for a, b in runs
-            if b - a + 1 >= 2 and float(np.max(scores[a:b + 1])) > high]
-    if not runs:
-        return None
-    return runs[0][0], runs[-1][1]  # first start, last end (sample indices)
 
 
 # --------------------------------------------------------------------------- #
@@ -1205,7 +1248,7 @@ def fuse_view_scores(view_scores: np.ndarray, views: list[dict],
             if query_texts else ZOOM_VIEW_WEIGHT)
         frame_scores[qi] = np.where(
             has_zoom, (1 - w) * best_full + w * best_zoom, best_full)
-        winning[0] = np.where(has_zoom & (best_zoom >= best_full),
+        winning[qi] = np.where(has_zoom & (best_zoom >= best_full),
                                arg_zoom, arg_full)
     return frame_scores, winning
 
@@ -1243,6 +1286,8 @@ CONTRAST_SWAPS = {
     "white": "black", "blue": "red", "green": "purple", "orange": "blue",
     "silver": "gold", "gold": "silver", "purple": "green",
     "light": "dark", "dark": "light", "bright": "dull",
+    "grey": "brown", "gray": "brown", "navy": "teal", "beige": "grey",
+    "maroon": "navy", "teal": "maroon",
     "indoor": "outdoor", "bicycle": "motorcycle", "cyclist": "driver",
     "pedestrian": "cyclist", "bus": "truck", "bench": "table",
 }
@@ -1295,10 +1340,18 @@ DECOY_SUBJECTS = ("a suitcase", "a trolley", "a person", "nothing")
 
 
 def contrast_swap(text: str) -> str:
-    """Query with colour/detail words swapped for different ones."""
-    return re.sub(r"\b(" + "|".join(CONTRAST_SWAPS) + r")\b",
-                  lambda m: CONTRAST_SWAPS[m.group(1).lower()], text,
-                  flags=re.I)
+    """Query with colour/detail words swapped for different ones.
+
+    "traffic light" is a noun, not a lightness detail: swapping it to
+    "traffic dark" would test a phrase nobody asked about, so the
+    compound is protected.
+    """
+    protected = re.sub(r"\btraffic lights?\b", "\x00trafficlight\x00",
+                       text, flags=re.I)
+    swapped = re.sub(r"\b(" + "|".join(CONTRAST_SWAPS) + r")\b",
+                     lambda m: CONTRAST_SWAPS[m.group(1).lower()],
+                     protected, flags=re.I)
+    return swapped.replace("\x00trafficlight\x00", "traffic light")
 
 
 def split_subject_context(text: str):
@@ -1458,15 +1511,19 @@ def direction_diagnostic(index_dir, frames, pick_idx, box, query_text):
     thumbnail| inside the winning box at pick-2s..pick+2s and track
     the centroid x. A leftward walker moves that centroid left
     (measured: Q05 0.73->0.22 of box width, Q24 0.74->0.40, cyclist
-    control Q03 0.10->0.75 rightward). Diagnostic only: it is logged
-    in metrics, never used to rank, because other movers in the box
-    can drag the centroid.
+    control Q03 0.10->0.75 rightward). Logged in metrics and never
+    used to rank, because other movers in the box can drag the
+    centroid; search_index only lets a *clear* opposite track
+    (|dx| > 0.15) veto the pick.
     """
-    m = re.search(r"\b(walking|running|moving|riding|crossing)\s+"
-                  r"(left|right)\b", query_text, flags=re.I)
+    m = re.search(r"\b(?:walk|walks|walking|run|runs|running|move|moves|"
+                  r"moving|ride|rides|riding|cross|crosses|crossing|head|"
+                  r"heads|heading)\s+(?:to\s+the\s+|toward(?:s)?\s+"
+                  r"(?:the\s+)?)?(left|right)\b"
+                  r"|\b(leftward|rightward)s?\b", query_text, flags=re.I)
     if not m:
         return None
-    wanted = m.group(2).lower()
+    wanted = (m.group(1) or m.group(2)).lower().replace("ward", "")
     frame = frames[pick_idx]
     thumb = Image.open(index_dir / frame["thumb"]).convert("RGB")
     w, h = thumb.size
@@ -1546,6 +1603,8 @@ def _anchor_curve(backend, anchor, region, embeddings, views, n_frames,
                           n_frames)[0][0]
         curve = transition_curve(b, a, video_ids, delta=3, mode=mode)
         finite = np.isfinite(curve)
+        if not finite.any():
+            return _robust_z(ident), ANCHOR_PROMINENCE_MIN
         filled = np.where(finite, curve, np.min(curve[finite]))
         return _robust_z(ident) + _robust_z(filled), ANCHOR_PROMINENCE_MIN
     swapped = contrast_swap(anchor)
@@ -1556,7 +1615,7 @@ def _anchor_curve(backend, anchor, region, embeddings, views, n_frames,
     return pair[0] - pair[1], ANCHOR_PROMINENCE_MIN
 
 
-def search_index(index_dir: Path, queries: list[dict], backend,
+def _search_index_impl(index_dir: Path, queries: list[dict], backend,
                  smoothing: bool = True, temporal_mode: str = "off",
                  transition_mode: str = "off",
                  fusion_weight: float | None = None,
@@ -1605,7 +1664,10 @@ def search_index(index_dir: Path, queries: list[dict], backend,
             # bending is the anchor, and boosting it picks the anchor
             # moment itself (baseline Q23 failure, V4 30.5 s).
             parsed_action = parse_action_transition(target_text)
-            if parsed_action is not None:
+            # No frame satisfies the order -> scores is all -inf and
+            # np.min(scores[finite]) below would crash the whole run.
+            # The answer is NOT_FOUND; skip transition scoring.
+            if parsed_action is not None and np.isfinite(scores).any():
                 before_p, after_p, mode = parsed_action
                 b = _frame_scores(backend, [before_p], embeddings, views,
                                   len(frames))[0][0]
@@ -1638,7 +1700,12 @@ def search_index(index_dir: Path, queries: list[dict], backend,
         else:
             ranked_verify = ranked
             verify_text = query["text"]
-        best = int(np.argmax(ranked))
+        impossible_order = bool(temporal_info
+                                and temporal_info.get("order_unsatisfiable"))
+        # Candidate shown on the contact sheet even when the answer is
+        # NOT_FOUND: the full-query peak if no frame satisfies the order.
+        best = int(np.argmax(ranked)) if np.isfinite(ranked).any() \
+            else int(np.argmax(raw[0]))
         frame = frames[best]
         # Margin to the best *separated* runner-up (>2 s away or other video).
         separated = [i for i in range(len(frames))
@@ -1649,11 +1716,13 @@ def search_index(index_dir: Path, queries: list[dict], backend,
                                default=float("nan"))
         wv_best = views[int(winning[0][best])]
         rejection = None
-        if rejection_mode == "auto":
+        if rejection_mode == "auto" and not impossible_order:
             feats = rejection_features(
                 index_dir, backend, embeddings, frames, views, verify_text,
                 best, ranked_verify,
-                float(ranked_verify[best] - runner_up_verify),
+                (float(ranked_verify[best] - runner_up_verify)
+                 if np.isfinite(ranked_verify[best])
+                 and np.isfinite(runner_up_verify) else float('nan')),
                 float(view_cosines[0][int(winning[0][best])]),
                 wv_best["box"])
             score_r = rejection_score(feats)
@@ -1677,14 +1746,13 @@ def search_index(index_dir: Path, queries: list[dict], backend,
                          "threshold": REJECTION_THRESHOLD,
                          "accepted": bool(score_r >= REJECTION_THRESHOLD
                                           and not vetoed)}
-        direction = direction_diagnostic(index_dir, frames, best,
-                                         wv_best["box"], query["text"])
+        direction = None if impossible_order else direction_diagnostic(
+            index_dir, frames, best, wv_best["box"], query["text"])
         # Clear opposite track vetoes direction; still/unresolved do not.
         direction_veto = bool(direction and direction.get("consistent") is False
                               and direction.get("dx_frac") is not None
                               and abs(direction["dx_frac"]) > 0.15)
-        impossible = bool(temporal_info
-                          and temporal_info.get("order_unsatisfiable"))
+        impossible = impossible_order
         if impossible or direction_veto or \
                 (rejection is not None and not rejection["accepted"]):
             answers.append({"id": query["id"], "status": "NOT_FOUND"})
@@ -1711,10 +1779,13 @@ def search_index(index_dir: Path, queries: list[dict], backend,
                 break
         wv = views[int(winning[0][best])]
         picks.append({"query": query, "frame": frame,
+                      "status": answers[-1]["status"],
                       "raw_score": float(raw[0][best]),
                       "score": float(ranked[best]),
                       "margin_to_separated_runner_up":
-                          float(ranked[best] - runner_up),
+                          (float(ranked[best] - runner_up)
+                           if np.isfinite(ranked[best])
+                           and np.isfinite(runner_up) else float('nan')),
                       "winning_view": {"kind": wv["kind"], "box": wv["box"]},
                       "raw_cosine_winning_view":
                           float(view_cosines[0][int(winning[0][best])]),
@@ -1732,10 +1803,74 @@ def search_index(index_dir: Path, queries: list[dict], backend,
     return answers, picks
 
 
+def search_index(index_dir: Path, queries: list[dict], backend,
+                 smoothing: bool = True, temporal_mode: str = "off",
+                 transition_mode: str = "off",
+                 fusion_weight: float | None = None,
+                 rejection_mode: str = "off"
+                 ) -> tuple[list[dict], list[dict]]:
+    """Search, isolating failures per query.
+
+    One bad query (e.g. an order no frame satisfies, combined with an
+    action verb) must return NOT_FOUND for that query, not crash the
+    run and lose every other answer. Index-load errors still raise:
+    those affect all queries equally.
+    """
+    _emb, frames, _config, _views = load_index(index_dir)
+    answers, picks = [], []
+    for query in queries:
+        try:
+            a, p = _search_index_impl(index_dir, [query], backend, smoothing,
+                                      temporal_mode, transition_mode,
+                                      fusion_weight, rejection_mode)
+            answers += a; picks += p
+        except Exception as exc:
+            answers.append({"id": query["id"], "status": "NOT_FOUND"})
+            picks.append({"query": query, "frame": frames[0],
+                          "status": "NOT_FOUND", "error": str(exc),
+                          "raw_score": float("nan"), "score": float("nan"),
+                          "margin_to_separated_runner_up": float("nan"),
+                          "winning_view": {"kind": "full",
+                                           "box": [0, 0, 1, 1]},
+                          "raw_cosine_winning_view": float("nan"),
+                          "top5": [], "direction": None,
+                          "direction_veto": False,
+                          "order_unsatisfiable": False, "latency_s": 0.0,
+                          "temporal": None, "transition": None,
+                          "rejection": None})
+    return answers, picks
+
+
+def write_contact_sheet_svg(jpg_path: Path, svg_path: Path | None = None) -> Path:
+    """SVG wrapper embedding the contact-sheet JPEG at its true size.
+
+    The committed contact_sheet.svg once declared height=1744 for a
+    2336px-tall image, so it displayed shrunken; dimensions here come
+    from the image itself.
+    """
+    jpg_path = Path(jpg_path)
+    svg_path = Path(svg_path) if svg_path else jpg_path.with_suffix(".svg")
+    with Image.open(jpg_path) as img:
+        w, h = img.size
+    b64 = base64.b64encode(jpg_path.read_bytes()).decode()
+    svg_path.write_text(
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" '
+        f'viewBox="0 0 {w} {h}"><image width="{w}" height="{h}" '
+        f'href="data:image/jpeg;base64,{b64}"/></svg>')
+    return svg_path
+
+
 def make_contact_sheet(index_dir: Path, picks: list[dict], out_path: Path,
                        known_misses: set[str] | None = None,
                        rejected: set[str] | None = None) -> None:
     known_misses = known_misses or set()
+    # Any NOT_FOUND answer (rejection, impossible order, direction
+    # veto, per-query error) is marked, not only rejection failures.
+    rejected = set(rejected or set()) | {
+        pick["query"]["id"] for pick in picks
+        if pick.get("status") == "NOT_FOUND"
+        or pick.get("order_unsatisfiable") or pick.get("direction_veto")
+        or (pick.get("rejection") and not pick["rejection"]["accepted"])}
     cols = min(3, max(1, len(picks)))
     rows = (len(picks) + cols - 1) // cols
     cell_w, img_h, label_h = 340, 200, 92
@@ -1756,14 +1891,14 @@ def make_contact_sheet(index_dir: Path, picks: list[dict], out_path: Path,
                      x + 4 + box[2] * thumb.width, y + 4 + box[3] * thumb.height],
                     outline=(0, 160, 0), width=3)
         q = pick["query"]
-        miss = q["id"] in known_misses or q["id"] in (rejected or set())
+        miss = q["id"] in known_misses or q["id"] in rejected
         if miss:  # red frame so a known miss never looks like a hit
             draw.rectangle([x + 1, y + 1, x + cell_w - 2, y + img_h + label_h - 2],
                            outline=(200, 0, 0), width=4)
         lines = [f"{q['id']}  {pick['frame']['video_id']}  "
                  f"t={pick['frame']['time_s']:.1f}s  score={pick['score']:.4f}"]
-        if q["id"] in (rejected or set()):
-            lines.append("NOT_FOUND (rejected candidate shown)")
+        if q["id"] in rejected:
+            lines.append("NOT_FOUND (candidate shown)")
         elif miss:
             lines.append("KNOWN MISS (manual check)")
         lines += textwrap.wrap(q["text"], width=40)[:3]
@@ -1803,37 +1938,42 @@ def cmd_search(args) -> int:
                            config.get("model_revision"))
 
     smoothing = not args.no_smoothing
-    # Cold start: backend load (above, timed from process start by the
-    # caller/benchmark) + index load + first full pass. Warm protocol:
-    # one warm-up pass, then three timed passes of the full query
-    # list, timing individual queries (verification included; GPU
-    # synchronised before each timing read via backend.sync()).
+    # Default: ONE pass. The 1 warm-up + 3 timed passes protocol is
+    # benchmarking, not searching, and lives behind --benchmark (it
+    # made every normal search run four times).
+    benchmark = getattr(args, "benchmark", False)
     cold_started = time.perf_counter()
     answers, picks = search_index(index_dir, queries, backend, smoothing,
                                   args.temporal_mode, args.transition_mode,
                                   args.fusion_weight,
-                                  args.rejection_mode)  # warm-up / cold pass
+                                  args.rejection_mode)  # cold / only pass
     if hasattr(backend, "sync"):
         backend.sync()
     cold_pass_s = time.perf_counter() - cold_started
     warm_runs, per_query_s = [], {q["id"]: [] for q in queries}
-    for _ in range(3):
-        started = time.perf_counter()
-        answers, picks = search_index(index_dir, queries, backend, smoothing,
-                                      args.temporal_mode, args.transition_mode,
-                                      args.fusion_weight,
-                                      args.rejection_mode)
-        if hasattr(backend, "sync"):
-            backend.sync()
-        warm_runs.append(time.perf_counter() - started)
+    if benchmark:
+        for _ in range(3):
+            started = time.perf_counter()
+            answers, picks = search_index(index_dir, queries, backend,
+                                          smoothing, args.temporal_mode,
+                                          args.transition_mode,
+                                          args.fusion_weight,
+                                          args.rejection_mode)
+            if hasattr(backend, "sync"):
+                backend.sync()
+            warm_runs.append(time.perf_counter() - started)
+            for pick in picks:
+                per_query_s[pick["query"]["id"]].append(pick["latency_s"])
+    else:
         for pick in picks:
             per_query_s[pick["query"]["id"]].append(pick["latency_s"])
-    warm_s = float(np.median(warm_runs))
-    all_lat = [t for ts in per_query_s.values() for t in ts]
+    warm_s = float(np.median(warm_runs)) if warm_runs else cold_pass_s
+    all_lat = [t for ts in per_query_s.values() for t in ts] or [0.0]
     latency = {
+        "benchmark": bool(benchmark),
         "cold_first_pass_s": round(cold_pass_s, 4),
         "warm_pass_runs_s": [round(t, 4) for t in warm_runs],
-        "warm_pass_median_s": round(warm_s, 4),
+        "warm_pass_median_s": round(warm_s, 4) if warm_runs else None,
         "per_query_median_s": round(float(np.median(all_lat)), 4),
         "per_query_p95_s": round(float(np.percentile(all_lat, 95)), 4),
         "per_query_s": {k: [round(t, 4) for t in v]
@@ -1841,7 +1981,10 @@ def cmd_search(args) -> int:
         "protocol": ("1 warm-up pass + 3 timed passes of the full query "
                      "list; individual queries timed incl. feature "
                      "extraction and verification; GPU synchronised "
-                     "before timing reads"),
+                     "before timing reads" if benchmark else
+                     "single pass (pass --benchmark for the 1 warm-up + "
+                     "3 timed passes protocol); individual queries timed "
+                     "incl. feature extraction and verification"),
         "caching": ("in-process exact-prompt text-embedding cache, "
                     "index-load cache and median-thumbnail cache persist "
                     "across passes; verification images are re-embedded "
@@ -1849,12 +1992,12 @@ def cmd_search(args) -> int:
     }
     out_path = Path(args.out)
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_text(json.dumps(answers, indent=2))
+    out_path.write_text(dumps_json(answers, indent=2))
     sheet_path = out_path.parent / "contact_sheet.jpg"
-    rejected = {p["query"]["id"] for p in picks
-                if p.get("rejection") and not p["rejection"]["accepted"]}
+    rejected = {a["id"] for a in answers if a["status"] == "NOT_FOUND"}
     make_contact_sheet(index_dir, picks, sheet_path,
                        set(args.known_miss or []), rejected)
+    write_contact_sheet_svg(sheet_path)
     metrics = {
         "model": config.get("model"),
         "model_revision": config.get("model_revision"),
@@ -1877,10 +2020,14 @@ def cmd_search(args) -> int:
         "indexing_time_s": config.get("indexing_time_s"),
         "warm_query_latency_s_for_all_queries": round(warm_s, 4),
         "warm_query_latency_runs_s": [round(t, 4) for t in warm_runs],
-        "warm_query_latency_statistic": "median of 3 warm passes",
+        "warm_query_latency_statistic": ("median of 3 warm passes"
+                                         if benchmark else
+                                         "single pass (no --benchmark)"),
         "latency": latency,
         "queries": len(queries),
-        "picks": [{"id": p["query"]["id"], "video_id": p["frame"]["video_id"],
+        "picks": [{"id": p["query"]["id"], "status": p.get("status"),
+                   "error": p.get("error"),
+                   "video_id": p["frame"]["video_id"],
                    "time_s": p["frame"]["time_s"],
                    "score": round(p["score"], 4),
                    "score_raw_full_query": round(p["raw_score"], 4),
@@ -1895,12 +2042,12 @@ def cmd_search(args) -> int:
                    "direction": p.get("direction"),
                    "temporal": p["temporal"]} for p in picks],
     }
-    (out_path.parent / "metrics.json").write_text(json.dumps(metrics, indent=2))
-    print(json.dumps(answers, indent=2))
+    (out_path.parent / "metrics.json").write_text(dumps_json(metrics, indent=2))
+    print(dumps_json(answers, indent=2))
     print(f"Wrote {out_path}, {sheet_path}, metrics.json "
-          f"(median warm query latency {warm_s * 1000:.0f} ms for "
-          f"{len(queries)} queries, runs "
-          f"{[round(t, 3) for t in warm_runs]} s)")
+          f"({'median warm' if benchmark else 'single-pass'} query "
+          f"latency {warm_s * 1000:.0f} ms for {len(queries)} queries"
+          f"{', runs ' + str([round(t, 3) for t in warm_runs]) + ' s' if benchmark else ''})")
     return 0
 
 
@@ -1952,6 +2099,10 @@ def main(argv=None) -> int:
                           help="auto: Stage 3 contrast/erase/joint-evidence "
                                "rejection; weak candidates return NOT_FOUND "
                                "(default auto; off = always FOUND)")
+    p_search.add_argument("--benchmark", action="store_true",
+                          help="Run 1 warm-up + 3 timed passes and report "
+                               "warm median/p95 latency (default: a "
+                               "single search pass)")
     p_search.add_argument("--known-miss", action="append", default=None,
                           metavar="QUERY_ID",
                           help="Mark this query as a known miss on the "
